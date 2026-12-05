@@ -10,7 +10,7 @@ export const CONFIG = {
   descriptor: 'Oficina contable',
   ciudad: 'Maracay, Venezuela',
   // WhatsApp de la oficina: código de país + número, sin "+" ni espacios. Ejemplo: 584141234567
-  whatsapp: '+58 414-4922659',
+  whatsapp: '584144922659',
   correoContacto: 'alfredosolorzano058@gmail.com',
 
   // Categorías disponibles al subir documentos
