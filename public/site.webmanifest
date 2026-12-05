@@ -1,0 +1,13 @@
+{
+  "name": "Alfredo Solórzano y Asociados",
+  "short_name": "A&A",
+  "lang": "es",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#F7F4EC",
+  "theme_color": "#2B2F36",
+  "icons": [
+    { "src": "/favicon-180.png", "sizes": "180x180", "type": "image/png" },
+    { "src": "/icono-app-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}
