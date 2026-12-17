@@ -28,17 +28,17 @@ export const CONFIG = {
   avisarPorCorreo: false,
 
   // ---- Textos del sitio público (referencia: se reemplazan luego) ----
-  heroTitulo: 'Su contabilidad en orden, con más de 30 años de confianza.',
+  heroTitulo: 'Nuestra misión',
   heroTexto:
-    'Texto de referencia: acompañamos a empresas y pymes de Maracay con contabilidad, asesoría fiscal y tributaria y administración.',
+    'Acompañar a pymes, contribuyentes especiales y no especiales en el cumplimiento oportuno de sus impuestos nacionales, estadales y parafiscales, brindando una interfaz web intuitiva para el intercambio de información, la descarga de declaraciones ya procesadas y el resguardo ordenado de cada gestión contable.',
   servicios: [
-    { icono: 'calculadora', titulo: 'Contabilidad', texto: 'Texto de referencia: registros, balances y estados financieros al día.' },
-    { icono: 'plazos-fiscales', titulo: 'Asesoría fiscal y tributaria', texto: 'Texto de referencia: cumplimiento ante el SENIAT y otros entes públicos.' },
-    { icono: 'archivo', titulo: 'Administración', texto: 'Texto de referencia: apoyo administrativo para su empresa.' },
+    { icono: 'calculadora', titulo: 'Contabilidad', texto: ' registros, balances y estados financieros al día.' },
+    { icono: 'plazos-fiscales', titulo: 'Asesoría fiscal y tributaria', texto: ' cumplimiento ante el SENIAT y otros entes públicos.' },
+    { icono: 'archivo', titulo: 'Administración', texto: 'apoyo administrativo para su empresa.' },
   ],
-  historiaTitulo: 'Nuestra historia',
+  historiaTitulo: 'Nuestra visión',
   historiaTexto:
-    'Texto de referencia: más de tres décadas atendiendo empresas en Maracay, con trato cercano y trabajo constante.',
+    'Posicionarnos como la firma contable aliada que simplifica y moderniza la relación fiscal de las empresas y contribuyentes, uniendo criterio técnico con herramientas digitales ágiles que aseguren orden, trazabilidad y acceso inmediato a cada respaldo.',
 
   // ---- Preguntas frecuentes del portal (referencia) ----
   preguntas: [
