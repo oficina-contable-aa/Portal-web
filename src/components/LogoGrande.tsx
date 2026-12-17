@@ -4,10 +4,12 @@ import { CONFIG } from '../config'
 // Respeta el espacio libre alrededor (1/3 del alto del logotipo) usando el relleno de su contenedor.
 export default function LogoGrande({ ancho = 320 }: { ancho?: number }) {
   const alto = Math.round((ancho * 648) / 941)
+  const base = import.meta.env.BASE_URL.replace(/\/?$/, '/')
+
   return (
     <>
-      <img className="on-light" src="/brand/logo-principal-claro.svg" alt={CONFIG.nombre} width={ancho} height={alto} />
-      <img className="on-dark" src="/brand/logo-principal-oscuro.svg" alt={CONFIG.nombre} width={ancho} height={alto} />
+      <img className="on-light" src={`${base}brand/logo-principal-claro.svg`} alt={CONFIG.nombre} width={ancho} height={alto} />
+      <img className="on-dark" src={`${base}brand/logo-principal-oscuro.svg`} alt={CONFIG.nombre} width={ancho} height={alto} />
     </>
   )
 }
