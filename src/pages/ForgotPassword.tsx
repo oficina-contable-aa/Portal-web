@@ -8,11 +8,14 @@ export default function ForgotPassword() {
   const [enviado, setEnviado] = useState(false)
   const [enviando, setEnviando] = useState(false)
 
-  const enviar = async (e: FormEvent) => {
+const enviar = async (e: FormEvent) => {
     e.preventDefault()
     setEnviando(true)
+    const base = import.meta.env.BASE_URL.endsWith('/')
+      ? import.meta.env.BASE_URL
+      : `${import.meta.env.BASE_URL}/`
     await supabase.auth.resetPasswordForEmail(correo.trim(), {
-      redirectTo: `${window.location.origin}/nueva-contrasena`,
+      redirectTo: `${window.location.origin}${base}#/nueva-contrasena`,
     })
     setEnviando(false)
     setEnviado(true) // siempre el mismo mensaje: no revela si el correo existe
