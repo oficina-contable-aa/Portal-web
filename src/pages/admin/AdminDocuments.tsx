@@ -71,21 +71,6 @@ export default function AdminDocuments() {
     setArchivos([]); setClaveInput((n) => n + 1); cargarDocs()
   }
 
-  const reemplazar = async (doc: Doc, file: File | undefined) => {
-    if (!file) return
-    setMensaje(null)
-    const ruta = await subirArchivo(file)
-    if (!ruta) return setMensaje({ tipo: 'error', texto: 'No se pudo subir el archivo nuevo.' })
-    const { error } = await supabase.from('documents')
-      .update({ file_path: ruta, file_name: file.name, size_bytes: file.size }).eq('id', doc.id)
-    if (error) {
-      await supabase.storage.from('documents').remove([ruta])
-      return setMensaje({ tipo: 'error', texto: 'No se pudo reemplazar el documento.' })
-    }
-    await supabase.storage.from('documents').remove([doc.file_path]) // borra el archivo anterior
-    setMensaje({ tipo: 'exito', texto: 'Documento reemplazado.' }); cargarDocs()
-  }
-
   const eliminar = async (doc: Doc) => {
     if (!window.confirm(`¿Eliminar "${doc.title}"? Esta acción no se puede deshacer.`)) return
     await supabase.storage.from('documents').remove([doc.file_path])
@@ -150,10 +135,7 @@ export default function AdminDocuments() {
                     <td className="mu">{d.period_label ?? '—'}</td>
                     <td>
                       <div className="fila">
-                        <label className="btn btn-sec btn-chico">
-                          Reemplazar
-                          <input className="sr" type="file" accept={ACEPTA} onChange={(e) => { reemplazar(d, e.target.files?.[0]); e.target.value = '' }} />
-                        </label>
+                  
                         <button className="btn btn-sec btn-chico" onClick={() => eliminar(d)}>Eliminar</button>
                       </div>
                     </td>
