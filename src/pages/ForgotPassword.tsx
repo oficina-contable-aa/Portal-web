@@ -11,10 +11,6 @@ export default function ForgotPassword() {
 const enviar = async (e: FormEvent) => {
     e.preventDefault()
     setEnviando(true)
-    const base = import.meta.env.BASE_URL.endsWith('/')
-  ? import.meta.env.BASE_URL
-  : `${import.meta.env.BASE_URL}/`
-
 await supabase.auth.resetPasswordForEmail(correo.trim(), {
   redirectTo: `${window.location.origin}${base}#/nueva-contrasena`,
 })
