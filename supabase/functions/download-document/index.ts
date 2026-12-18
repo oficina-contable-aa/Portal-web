@@ -108,3 +108,4 @@ Deno.serve(async (req) => {
     return json({ error: 'Error inesperado.' }, 500)
   }
 })
+ 
