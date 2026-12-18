@@ -1,3 +1,6 @@
+import { useEffect } from 'react'
+import { Route, Routes, useNavigate } from 'react-router-dom'
+import { supabase } from './lib/supabase'
 import { Route, Routes } from 'react-router-dom'
 import Guard from './components/Guard'
 import Home from './pages/Home'
