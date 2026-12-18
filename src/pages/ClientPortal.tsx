@@ -47,16 +47,19 @@ export default function ClientPortal() {
       (!q || `${d.title} ${d.category} ${d.period_label ?? ''}`.toLowerCase().includes(q)))
   }, [docs, busqueda, categoria])
 
-  const descargar = async (id: string) => {
-    setMensaje(''); setOcupado(id)
-    const { data, error } = await supabase.functions.invoke('download-document', { body: { documentId: id } })
-    setOcupado(null)
-    if (error || !data?.url) {
-      return setMensaje(await mensajeDeFuncion(error, 'No se pudo descargar. Intenta de nuevo.'))
-    }
-    window.location.assign(data.url)
-    setTimeout(cargar, 1500) // refresca el historial
+const descargar = async (id: string) => {
+  setMensaje(''); setOcupado(id)
+  const { data, error } = await supabase.functions.invoke('download-document', { body: { documentId: id } })
+  setOcupado(null)
+
+  const signedUrl = data?.url ?? data?.signed_url ?? data?.signedUrl
+  if (error || !signedUrl) {
+    return setMensaje(await mensajeDeFuncion(error, 'No se pudo descargar. Intenta de nuevo.'))
   }
+
+  window.location.assign(signedUrl)
+  setTimeout(cargar, 1500) // refresca el historial
+}
 
   const aceptarPrivacidad = async () => {
     await supabase.rpc('accept_privacy')
