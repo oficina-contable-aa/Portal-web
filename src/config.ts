@@ -25,7 +25,7 @@ export const CONFIG = {
   pedirAceptacionPrivacidad: false,
   // Muestra la opción de avisar por correo cuando se suben documentos
   // (requiere desplegar la función "notify-new-documents" y sus secretos).
-  avisarPorCorreo: false,
+  avisarPorCorreo: true,
 
   // ---- Textos del sitio público (referencia: se reemplazan luego) ----
   heroTitulo: 'Nuestra misión',
