@@ -21,6 +21,9 @@ export const CONFIG = {
 cuotaGB: 100,
   // Extensiones permitidas para subir documentos
   extensionesPermitidas: ['.pdf', '.xlsx', '.xls', '.csv', '.doc', '.docx', '.jpg', '.jpeg', '.png'],
+  // Módulos de Fase 2 visibles en el panel de administración
+  moduloDatos: true,
+  moduloRecursos: true,
 
   // ---- Opciones (se activan o desactivan aquí) ----
   // Obliga a los administradores a registrar la verificación en dos pasos.
