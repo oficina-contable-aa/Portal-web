@@ -87,3 +87,43 @@ export const ESTADOS_PERIODO: Record<string, { label: string; clase: string }> =
   ready: { label: 'Listo', clase: 'chip-listo' },
   overdue: { label: 'Vencido', clase: 'chip-vencido' },
 }
+
+export const REGIMENES_FISCALES = [
+  'IVA',
+  'ISLR',
+  'Retenciones',
+  'Municipal',
+  'Parafiscales',
+] as const
+
+export type RegimenFiscal = (typeof REGIMENES_FISCALES)[number] | string
+
+// --- Vencimientos / Obligaciones (Due Dates) ---
+export type EstadoVencimiento = 'pendiente' | 'proximo' | 'vencido' | 'cumplido' | string
+
+export const ESTADOS_VENCIMIENTO: Record<string, { label: string; clase: string }> = {
+  pendiente: { label: 'Pendiente', clase: 'chip-pendiente' },
+  proximo: { label: 'Por vencer', clase: 'chip-wa' },
+  vencido: { label: 'Vencido', clase: 'chip-vencido' },
+  cumplido: { label: 'Cumplido', clase: 'chip-ok' },
+}
+
+// --- Plantillas (Templates) ---
+export type CategoriaPlantilla = 'fiscal' | 'contable' | 'legal' | 'comunicado' | string
+
+export const CATEGORIAS_PLANTILLA: Record<string, { label: string; clase: string }> = {
+  fiscal: { label: 'Fiscal', clase: 'chip-info' },
+  contable: { label: 'Contable', clase: 'chip-neutral' },
+  legal: { label: 'Legal', clase: 'chip-ok' },
+  comunicado: { label: 'Comunicado', clase: 'chip-wa' },
+}
+
+// --- Tipos de recurso para Fase 2 (Recursos / Guías) ---
+export type TipoRecurso = 'guia' | 'plantilla' | 'normativa' | 'aviso' | string
+
+export const TIPOS_RECURSO: Record<string, { label: string; clase?: string }> = {
+  guia: { label: 'Guía', clase: 'chip-info' },
+  plantilla: { label: 'Plantilla', clase: 'chip-neutral' },
+  normativa: { label: 'Normativa', clase: 'chip-ok' },
+  aviso: { label: 'Aviso', clase: 'chip-wa' },
+}
