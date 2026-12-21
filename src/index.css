@@ -156,3 +156,21 @@ thead th { position: sticky; top: 0; background: var(--sf); }
 
 /* Respeta a quien prefiere menos movimiento */
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; scroll-behavior: auto !important; } }
+
+/* ===== Explorador de archivos (administración) ===== */
+.migas { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0 0 16px; color: var(--mu); }
+.miga { background: none; border: 0; padding: 4px 2px; font: inherit; color: var(--tx); cursor: pointer; text-decoration: underline; text-underline-offset: 4px; text-decoration-color: var(--go); }
+.miga[aria-current="page"] { text-decoration: none; font-weight: 600; cursor: default; }
+span.miga { text-decoration: none; font-weight: 600; }
+.carpetas { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 16px; }
+.carpeta { display: grid; gap: 6px; align-content: start; text-align: left; font: inherit; color: inherit; cursor: pointer;
+  background: var(--sf); border: 1px solid var(--ln); border-radius: 16px; padding: 18px 20px; transition: border-color .2s; }
+.carpeta:hover, .carpeta:focus-visible { border-color: var(--go); }
+.zona-subida { border: 2px dashed var(--ln); border-radius: 16px; padding: 22px; text-align: center; background: var(--sf); }
+.zona-subida.activa { border-color: var(--go); background: color-mix(in srgb, var(--go) 10%, var(--sf)); }
+.barra-uso { height: 8px; border-radius: 99px; background: var(--ln); overflow: hidden; margin: 6px 0 2px; }
+.barra-uso span { display: block; height: 100%; background: var(--acento); border-radius: 99px; }
+.barra-uso span.alto { background: var(--er); }
+.seleccion-barra { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; padding: 10px 16px; margin-bottom: 12px;
+  background: color-mix(in srgb, var(--go) 14%, var(--sf)); border: 1px solid var(--go); border-radius: 12px; }
+tr.fila-sel { background: color-mix(in srgb, var(--go) 12%, transparent); }
