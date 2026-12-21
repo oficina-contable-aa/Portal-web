@@ -17,6 +17,8 @@ export const CONFIG = {
   categorias: ['SENIAT', 'IVA', 'ISLR', 'Retenciones', 'Contabilidad', 'Otros'],
   // Tamaño máximo por archivo (en MB)
   maxMB: 20,
+  // Extensiones permitidas para subir documentos
+  extensionesPermitidas: ['.pdf', '.xlsx', '.xls', '.csv', '.doc', '.docx', '.jpg', '.jpeg', '.png'],
 
   // ---- Opciones (se activan o desactivan aquí) ----
   // Obliga a los administradores a registrar la verificación en dos pasos.
