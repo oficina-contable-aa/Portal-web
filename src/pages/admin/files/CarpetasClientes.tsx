@@ -57,8 +57,12 @@ export default function CarpetasClientes({ carpetas, cargando, onAbrir }: Props)
       bytes: carpetas.reduce((s, c) => s + c.total_bytes, 0),
     }
   }, [carpetas])
-  const cuota = CONFIG.cuotaGB * 1024 ** 3
-  const pct = Math.min(100, Math.round((totales.bytes / cuota) * 100))
+  const cuotaGB = Number((CONFIG as { cuotaGB?: number }).cuotaGB) || 1
+const cuota = cuotaGB * 1024 ** 3
+const pct =
+  cuota > 0
+    ? Math.min(100, Math.max(0, Math.round((totales.bytes / cuota) * 100)))
+    : 0
 
   const visibles = useMemo(() => {
     const q = busqueda.trim().toLowerCase()
