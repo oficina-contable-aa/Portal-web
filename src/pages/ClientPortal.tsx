@@ -237,7 +237,7 @@ export default function ClientPortal() {
         )}
 
         {pestana === 'datos' && mostrarDatos && <ClientData />}
-        {pestana === 'recursos' && mostrarRecursos && <ClientResources />}
+        {pestana === 'recursos' && mostrarRecursos && <ClientResources perfil={perfil} />}
       </main>
       <Pie />
     </>
