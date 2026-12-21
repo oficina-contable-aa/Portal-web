@@ -1,4 +1,4 @@
-import { estadoVencimiento } from '../lib/fiscal'
+import { estadoVencimiento, type EstadoVenc } from '../lib/fiscal'
 
 export type EstadoPeriodo = 'pending' | 'ready' | 'overdue' | string
 
@@ -15,11 +15,21 @@ export function EstadoChip({ estado }: { estado: EstadoPeriodo }) {
 }
 
 // Aviso de vencimiento (informativo).
-export function VencimientoChip({ fecha, estado }: { fecha: string | null; estado: EstadoPeriodo }) {
-  const v = estadoVencimiento(fecha, estado === 'ready')
+export function VencimientoChip({
+  fecha,
+  estado,
+}: {
+  fecha: string | null | undefined
+  estado: EstadoPeriodo
+}) {
+  const v: EstadoVenc | null = estadoVencimiento(fecha, estado === 'ready')
   if (!v) return <span className="mu">—</span>
+
+  const claseExtra = v.clase ? ` ${v.clase}` : ''
+  const estilo = v.clase ? undefined : { background: 'transparent', padding: 0 }
+
   return (
-    <span className={`chip ${v.clase}`} style={v.clase ? undefined : { background: 'transparent', padding: 0 }}>
+    <span className={`chip${claseExtra}`} style={estilo}>
       {v.texto}
     </span>
   )
