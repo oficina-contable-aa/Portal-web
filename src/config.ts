@@ -78,3 +78,12 @@ export const waLink = (mensaje: string) =>
 
 // ¿Sigue el número de ejemplo? (para avisar en pantalla)
 export const whatsappPendiente = CONFIG.whatsapp.includes('X')
+
+// --- Estados de período para Fase 2 (Control Fiscal) ---
+export type EstadoPeriodo = 'pending' | 'ready' | 'overdue' | string
+
+export const ESTADOS_PERIODO: Record<string, { label: string; clase: string }> = {
+  pending: { label: 'Pendiente', clase: 'chip-pendiente' },
+  ready: { label: 'Listo', clase: 'chip-listo' },
+  overdue: { label: 'Vencido', clase: 'chip-vencido' },
+}
