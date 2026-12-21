@@ -12,7 +12,10 @@ type Form = {
   id: string | null; kind: TipoRecurso; title: string; summary: string; body: string; published: boolean
   file_path: string | null; file_name: string | null; published_at: string | null; archivo: File | null; quitarArchivo: boolean
 }
-const vacio: Form = { id: null, kind: 'articulo', title: '', summary: '', body: '', published: false, file_path: null, file_name: null, published_at: null, archivo: null, quitarArchivo: false }
+const vacio: Form = {
+  id: null, kind: 'guia', title: '', summary: '', body: '', published: false,
+  file_path: null, file_name: null, published_at: null, archivo: null, quitarArchivo: false,
+}
 
 // Pestaña "Recursos": artículos, normativas, plantillas y guías para los clientes.
 export default function AdminResources() {
@@ -84,10 +87,14 @@ export default function AdminResources() {
     setMensaje(error ? { tipo: 'error', texto: 'No se pudo eliminar.' } : { tipo: 'exito', texto: 'Recurso eliminado.' }); cargar()
   }
 
+  const avisoRecursos =
+    (CONFIG as { avisoRecursos?: string }).avisoRecursos ??
+    'Publica aquí guías, plantillas y avisos normativos para clientes activos.'
+
   return (
     <>
       <h1 style={{ fontSize: '2.6rem', marginBottom: 8 }}>Recursos</h1>
-      <p className="tarjeta aviso-legal" role="note">{CONFIG.avisoRecursos}</p>
+      <p className="tarjeta aviso-legal" role="note">{avisoRecursos}</p>
       <p className="mu">Los recursos en borrador no los ve ningún cliente. Solo los clientes con cuenta activa ven los publicados.</p>
       {mensaje && <p className={mensaje.tipo === 'error' ? 'error' : 'exito'} role="status">{mensaje.texto}</p>}
 
@@ -97,21 +104,26 @@ export default function AdminResources() {
             <thead><tr><th>Título</th><th>Tipo</th><th>Archivo</th><th>Estado</th><th>Acciones</th></tr></thead>
             <tbody>
               {lista.length === 0 && <tr><td colSpan={5} className="mu">Aún no hay recursos. Crea el primero abajo.</td></tr>}
-              {lista.map((r) => (
-                <tr key={r.id}>
-                  <td>{r.title}</td>
-                  <td className="mu">{TIPOS_RECURSO[r.kind]}</td>
-                  <td className="mu">{r.file_name ?? '—'}</td>
-                  <td><span className={`chip ${r.published ? 'ok' : 'wa'}`}>{r.published ? 'Publicado' : 'Borrador'}</span></td>
-                  <td>
-                    <div className="fila">
-                      <button className="btn btn-sec btn-chico" onClick={() => editar(r)}>Editar</button>
-                      <button className="btn btn-sec btn-chico" onClick={() => alternar(r)}>{r.published ? 'Despublicar' : 'Publicar'}</button>
-                      <button className="btn btn-sec btn-chico" onClick={() => eliminar(r)}>Eliminar</button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
+              {lista.map((r) => {
+                const meta = TIPOS_RECURSO[r.kind]
+                return (
+                  <tr key={r.id}>
+                    <td>{r.title}</td>
+                    <td>
+                      <span className={`chip ${meta?.clase ?? ''}`}>{meta?.label ?? r.kind}</span>
+                    </td>
+                    <td className="mu">{r.file_name ?? '—'}</td>
+                    <td><span className={`chip ${r.published ? 'ok' : 'wa'}`}>{r.published ? 'Publicado' : 'Borrador'}</span></td>
+                    <td>
+                      <div className="fila">
+                        <button className="btn btn-sec btn-chico" onClick={() => editar(r)}>Editar</button>
+                        <button className="btn btn-sec btn-chico" onClick={() => alternar(r)}>{r.published ? 'Despublicar' : 'Publicar'}</button>
+                        <button className="btn btn-sec btn-chico" onClick={() => eliminar(r)}>Eliminar</button>
+                      </div>
+                    </td>
+                  </tr>
+                )
+              })}
             </tbody>
           </table>
         </div>
@@ -124,7 +136,9 @@ export default function AdminResources() {
             <input id="r-titulo" required value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} /></div>
           <div className="campo"><label htmlFor="r-tipo">Tipo</label>
             <select id="r-tipo" value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value as TipoRecurso })}>
-              {(Object.keys(TIPOS_RECURSO) as TipoRecurso[]).map((k) => <option key={k} value={k}>{TIPOS_RECURSO[k]}</option>)}
+              {(Object.keys(TIPOS_RECURSO) as TipoRecurso[]).map((k) => (
+                <option key={k} value={k}>{TIPOS_RECURSO[k]?.label ?? k}</option>
+              ))}
             </select></div>
         </div>
         <div className="campo"><label htmlFor="r-resumen">Resumen (una o dos frases)</label>
