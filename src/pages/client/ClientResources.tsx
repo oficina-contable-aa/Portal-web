@@ -15,7 +15,7 @@ export default function ClientResources({ perfil }: { perfil: Perfil }) {
   const [busqueda, setBusqueda] = useState('')
   const [tipo, setTipo] = useState<'todos' | TipoRecurso>('todos')
   const [mensaje, setMensaje] = useState('')
-  const activo = perfil.status === 'active'
+  const activo = perfil?.status === 'active'
 
   useEffect(() => {
     supabase.from('resources').select('id,kind,title,summary,body,file_name,file_path,published_at')
@@ -36,11 +36,15 @@ export default function ClientResources({ perfil }: { perfil: Perfil }) {
     window.location.assign(data.url)
   }
 
+  const avisoRecursos =
+    (CONFIG as { avisoRecursos?: string }).avisoRecursos ??
+    'Publicaciones informativas y plantillas de referencia de la oficina.'
+
   return (
     <>
       <h1 style={{ fontSize: '2.8rem', margin: '8px 0 8px' }}>Recursos</h1>
       <p className="mu" style={{ marginBottom: 16 }}>Comunicados, normativas explicadas, plantillas e instructivos de la oficina.</p>
-      <p className="tarjeta aviso-legal" role="note">{CONFIG.avisoRecursos}</p>
+      <p className="tarjeta aviso-legal" role="note">{avisoRecursos}</p>
       {!activo && <p className="error" role="alert">El centro de recursos está disponible para cuentas activas. Comunícate con la oficina.</p>}
       {mensaje && <p className="error" role="alert">{mensaje}</p>}
 
@@ -51,8 +55,13 @@ export default function ClientResources({ perfil }: { perfil: Perfil }) {
         </div>
         <div className="fila" role="group" aria-label="Filtrar por tipo">
           {(['todos', ...Object.keys(TIPOS_RECURSO)] as ('todos' | TipoRecurso)[]).map((t) => (
-            <button key={t} className={tipo === t ? 'btn btn-chico' : 'btn btn-sec btn-chico'} aria-pressed={tipo === t} onClick={() => setTipo(t)}>
-              {t === 'todos' ? 'Todos' : TIPOS_RECURSO[t]}
+            <button
+              key={t}
+              className={tipo === t ? 'btn btn-chico' : 'btn btn-sec btn-chico'}
+              aria-pressed={tipo === t}
+              onClick={() => setTipo(t)}
+            >
+              {t === 'todos' ? 'Todos' : (TIPOS_RECURSO[t]?.label ?? t)}
             </button>
           ))}
         </div>
@@ -60,23 +69,28 @@ export default function ClientResources({ perfil }: { perfil: Perfil }) {
 
       {cargando && <p className="mu">Cargando…</p>}
       {!cargando && visibles.length === 0 && <div className="tarjeta"><p className="mu">No hay recursos para mostrar.</p></div>}
-      {visibles.map((r) => (
-        <details className="recurso" key={r.id}>
-          <summary>
-            <span className="chip in">{TIPOS_RECURSO[r.kind]}</span>
-            <span>{r.title}</span>
-          </summary>
-          <div className="recurso-cuerpo">
-            {r.summary && <p className="mu" style={{ marginBottom: 12 }}>{r.summary}</p>}
-            {r.body && <p>{r.body}</p>}
-            {r.file_path && (
-              <p style={{ marginTop: 14 }}>
-                <button className="btn btn-chico" onClick={() => descargar(r.id)}>Descargar {r.file_name ?? 'archivo'}</button>
-              </p>
-            )}
-          </div>
-        </details>
-      ))}
+      {visibles.map((r) => {
+        const meta = TIPOS_RECURSO[r.kind]
+        return (
+          <details className="recurso" key={r.id}>
+            <summary>
+              <span className={`chip ${meta?.clase ?? 'in'}`}>{meta?.label ?? r.kind}</span>
+              <span>{r.title}</span>
+            </summary>
+            <div className="recurso-cuerpo">
+              {r.summary && <p className="mu" style={{ marginBottom: 12 }}>{r.summary}</p>}
+              {r.body && <p>{r.body}</p>}
+              {r.file_path && (
+                <p style={{ marginTop: 14 }}>
+                  <button className="btn btn-chico" disabled={!activo} onClick={() => descargar(r.id)}>
+                    Descargar {r.file_name ?? 'archivo'}
+                  </button>
+                </p>
+              )}
+            </div>
+          </details>
+        )
+      })}
     </>
   )
 }
