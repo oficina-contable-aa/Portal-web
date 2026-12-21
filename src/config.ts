@@ -17,6 +17,8 @@ export const CONFIG = {
   categorias: ['SENIAT', 'IVA', 'ISLR', 'Retenciones', 'Contabilidad', 'Otros'],
   // Tamaño máximo por archivo (en MB)
   maxMB: 20,
+  // Cuota de almacenamiento de referencia en GB (ej. 1 GB en plan gratuito de Supabase)
+cuotaGB: 100,
   // Extensiones permitidas para subir documentos
   extensionesPermitidas: ['.pdf', '.xlsx', '.xls', '.csv', '.doc', '.docx', '.jpg', '.jpeg', '.png'],
 
