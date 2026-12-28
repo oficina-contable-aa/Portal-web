@@ -239,4 +239,94 @@ span.miga { text-decoration: none; font-weight: 600; }
 .barra-uso span.alto { background: var(--er); }
 .seleccion-barra { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; padding: 10px 16px; margin-bottom: 12px;
   background: color-mix(in srgb, var(--go) 14%, var(--sf)); border: 1px solid var(--go); border-radius: 10px; }
+
+/* ===== Override final: Sidebar 1/4 + Workspace 3/4 + Fondo verde con textura + Tarjetas grafito ===== */
+.admin-page {
+  min-height: 100vh;
+}
+
+.admin-shell {
+  max-width: 1360px !important;
+  margin: 0 auto !important;
+  padding: 24px !important;
+  display: grid !important;
+  grid-template-columns: minmax(220px, 1fr) 3fr !important;
+  gap: 24px !important;
+  align-items: start !important;
+}
+
+.admin-sidebar {
+  position: sticky;
+  top: 20px;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 6px;
+  padding: 12px;
+  background-color: #2B2F36 !important;
+  background-image: none !important;
+  border: 1px solid #464B54;
+  border-radius: 12px;
+}
+
+.admin-nav-item {
+  width: 100%;
+  text-align: left;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #F7F4EC;
+  font: 500 14px Inter, sans-serif;
+  cursor: pointer;
+}
+
+.admin-nav-item:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.admin-nav-item.is-active {
+  background: #1F3D36;
+  color: #F7F4EC;
+  box-shadow: inset 3px 0 0 #C79A3B;
+}
+
+.admin-main {
+  min-width: 0;
+  padding-bottom: 64px;
+}
+
+/* Tarjetas en gris grafito oscuro de la identidad */
+.admin-page .tarjeta,
+.admin-page .carpeta,
+.admin-page .zona-subida,
+.admin-page .dialogo {
+  background-color: #2B2F36 !important;
+  background-image: none !important;
+  border-color: #464B54 !important;
+  color: #F7F4EC;
+}
+
+.admin-page thead th {
+  background-color: #23272D !important;
+  background-image: none !important;
+}
+
+/* Fondo verde bosque con textura SVG visible */
+body {
+  background-color: #152622 !important;
+  background-image:
+    linear-gradient(rgba(21, 38, 34, 0.72), rgba(21, 38, 34, 0.78)),
+    url('./texturas/filigrana-verde.svg') !important;
+  background-repeat: repeat !important;
+  background-size: auto, 240px auto !important;
+}
+
+@media (max-width: 900px) {
+  .admin-shell {
+    grid-template-columns: 1fr !important;
+  }
+  .admin-sidebar {
+    position: static;
+  }
+}
 tr.fila-sel { background: color-mix(in srgb, var(--go) 12%, transparent); }
