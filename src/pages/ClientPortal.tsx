@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import Logo from '../components/Logo'
 import ThemeToggle from '../components/ThemeToggle'
@@ -7,12 +7,11 @@ import Pie from '../components/Pie'
 import { useAuth } from '../lib/auth'
 import { mensajeDeFuncion, supabase } from '../lib/supabase'
 import { CONFIG, waLink } from '../config'
-import ClientData from './client/ClientData'
 import ClientResources from './client/ClientResources'
 
 type Documento = { id: string; title: string; category: string; period_label: string | null; created_at: string }
 type Descarga = { id: string; downloaded_at: string; documents: { title: string } | null }
-type PestanaCliente = 'documentos' | 'datos' | 'recursos'
+type PestanaCliente = 'documentos' | 'cartelera'
 
 const fecha = (iso: string) => new Date(iso).toLocaleString('es-VE', { dateStyle: 'short', timeStyle: 'short' })
 const fechaCorta = (iso: string) => new Date(iso).toLocaleDateString('es-VE', { dateStyle: 'medium' })
@@ -24,15 +23,24 @@ export default function ClientPortal() {
   const [historial, setHistorial] = useState<Descarga[]>([])
   const [cargando, setCargando] = useState(true)
   const [mensaje, setMensaje] = useState('')
+  const [avisoSubida, setAvisoSubida] = useState<{ tipo: 'error' | 'exito'; texto: string } | null>(null)
   const [ocupado, setOcupado] = useState<string | null>(null)
+  const [subiendo, setSubiendo] = useState(false)
   const [busqueda, setBusqueda] = useState('')
   const [categoria, setCategoria] = useState('Todas')
   const [acepto, setAcepto] = useState(false)
 
-  const activo = perfil?.status === 'active'
-  const cfg = CONFIG as { pedirAceptacionPrivacidad?: boolean; moduloDatos?: boolean; moduloRecursos?: boolean }
-  const mostrarDatos = Boolean(cfg.moduloDatos)
-  const mostrarRecursos = Boolean(cfg.moduloRecursos)
+  // Estado del formulario de subida del cliente hacia la oficina
+  const [archivo, setArchivo] = useState<File | null>(null)
+  const [tituloSubida, setTituloSubida] = useState('')
+  const [categoriaSubida, setCategoriaSubida] = useState('Soportes')
+  const [periodoSubida, setPeriodoSubida] = useState('')
+  const [notaSubida, setNotaSubida] = useState('')
+
+  const activo = perfil?.status === 'active' && !perfil?.archived
+  const cfg = CONFIG as { pedirAceptacionPrivacidad?: boolean; moduloRecursos?: boolean; maxMB?: number }
+  const mostrarCartelera = cfg.moduloRecursos !== false
+  const maxMB = cfg.maxMB ?? 15
 
   const cargar = useCallback(async () => {
     if (!session?.user?.id) {
@@ -41,8 +49,12 @@ export default function ClientPortal() {
     }
     const [d, h] = await Promise.all([
       supabase.from('documents').select('id,title,category,period_label,created_at').order('created_at', { ascending: false }),
-      supabase.from('download_logs').select('id,downloaded_at,documents(title)')
-        .eq('client_id', session.user.id).order('downloaded_at', { ascending: false }).limit(5),
+      supabase
+        .from('download_logs')
+        .select('id,downloaded_at,documents(title)')
+        .eq('client_id', session.user.id)
+        .order('downloaded_at', { ascending: false })
+        .limit(5),
     ])
     setDocs((d.data as Documento[]) ?? [])
     setHistorial((h.data as unknown as Descarga[]) ?? [])
@@ -52,9 +64,8 @@ export default function ClientPortal() {
   useEffect(() => { cargar() }, [cargar])
 
   useEffect(() => {
-    if (pestana === 'datos' && !mostrarDatos) setPestana('documentos')
-    if (pestana === 'recursos' && !mostrarRecursos) setPestana('documentos')
-  }, [pestana, mostrarDatos, mostrarRecursos])
+    if (pestana === 'cartelera' && !mostrarCartelera) setPestana('documentos')
+  }, [pestana, mostrarCartelera])
 
   const categorias = useMemo(() => ['Todas', ...Array.from(new Set(docs.map((d) => d.category)))], [docs])
   const visibles = useMemo(() => {
@@ -76,6 +87,84 @@ export default function ClientPortal() {
 
     window.location.assign(signedUrl)
     setTimeout(cargar, 1500)
+  }
+
+  const subirArchivoAOficina = async (e: FormEvent) => {
+    e.preventDefault()
+    setAvisoSubida(null)
+
+    if (!activo || !session?.user?.id || !perfil) {
+      return setAvisoSubida({ tipo: 'error', texto: 'Tu cuenta no está habilitada para subir archivos.' })
+    }
+    if (!archivo) {
+      return setAvisoSubida({ tipo: 'error', texto: 'Selecciona un archivo antes de enviar.' })
+    }
+    if (archivo.size > maxMB * 1024 * 1024) {
+      return setAvisoSubida({ tipo: 'error', texto: `El archivo supera el límite de ${maxMB} MB.` })
+    }
+
+    setSubiendo(true)
+    const limpio = archivo.name.replace(/[^a-zA-Z0-9._-]/g, '_')
+    const storagePath = `${session.user.id}/${Date.now()}-${limpio}`
+    const title = (tituloSubida.trim() || archivo.name)
+
+    const { error: uploadError } = await supabase.storage
+      .from('client-uploads')
+      .upload(storagePath, archivo, { upsert: false })
+
+    if (uploadError) {
+      setSubiendo(false)
+      return setAvisoSubida({ tipo: 'error', texto: `No se pudo subir el archivo: ${uploadError.message}` })
+    }
+
+    const { data: registro, error: insertError } = await supabase
+      .from('client_uploads')
+      .insert({
+        client_id: session.user.id,
+        title,
+        category: categoriaSubida.trim() || 'Soportes',
+        period_label: periodoSubida.trim() || null,
+        notes: notaSubida.trim() || null,
+        file_name: archivo.name,
+        file_path: storagePath,
+      })
+      .select('id')
+      .single()
+
+    if (insertError) {
+      setSubiendo(false)
+      return setAvisoSubida({ tipo: 'error', texto: `Archivo subido, pero falló el registro: ${insertError.message}` })
+    }
+
+    // Notifica al correo de la oficina (Edge Function pendiente de desplegar)
+    const { error: mailError } = await supabase.functions.invoke('notify-office-upload', {
+      body: {
+        uploadId: registro?.id ?? null,
+        clientId: session.user.id,
+        companyName: perfil.company_name,
+        rif: perfil.rif,
+        fileName: archivo.name,
+        title,
+        category: categoriaSubida.trim() || 'Soportes',
+        periodLabel: periodoSubida.trim() || null,
+        notes: notaSubida.trim() || null,
+      },
+    })
+
+    setSubiendo(false)
+    setArchivo(null)
+    setTituloSubida('')
+    setPeriodoSubida('')
+    setNotaSubida('')
+
+    if (mailError) {
+      return setAvisoSubida({
+        tipo: 'exito',
+        texto: 'Archivo enviado a la oficina, pero el aviso por correo tardó o falló al notificarse.',
+      })
+    }
+
+    setAvisoSubida({ tipo: 'exito', texto: 'Archivo enviado y correo de notificación remitido a la oficina.' })
   }
 
   const aceptarPrivacidad = async () => {
@@ -127,7 +216,7 @@ export default function ClientPortal() {
                 {perfil.status === 'suspended' ? 'Cuenta suspendida' : 'Aviso de pago pendiente'}
               </h2>
               <p className="mu" style={{ marginTop: 4 }}>
-                Para descargar tus documentos, comunícate con la administración y regulariza tu cuenta.
+                Para subir o descargar tus documentos, comunícate con la administración y regulariza tu cuenta.
               </p>
             </div>
             <a className="btn" href={contacto} target="_blank" rel="noreferrer">Contactar por WhatsApp</a>
@@ -143,24 +232,14 @@ export default function ClientPortal() {
           >
             Mis documentos
           </button>
-          {mostrarDatos && (
+          {mostrarCartelera && (
             <button
               type="button"
-              className={pestana === 'datos' ? 'btn' : 'btn btn-sec'}
-              aria-pressed={pestana === 'datos'}
-              onClick={() => setPestana('datos')}
+              className={pestana === 'cartelera' ? 'btn' : 'btn btn-sec'}
+              aria-pressed={pestana === 'cartelera'}
+              onClick={() => setPestana('cartelera')}
             >
-              Formularios / Datos
-            </button>
-          )}
-          {mostrarRecursos && (
-            <button
-              type="button"
-              className={pestana === 'recursos' ? 'btn' : 'btn btn-sec'}
-              aria-pressed={pestana === 'recursos'}
-              onClick={() => setPestana('recursos')}
-            >
-              Recursos
+              Cartelera informativa
             </button>
           )}
         </nav>
@@ -221,6 +300,60 @@ export default function ClientPortal() {
                     </table>
                   </div>
                 </div>
+
+                <section className="tarjeta" style={{ marginTop: 20 }}>
+                  <h3>Enviar archivo a la oficina</h3>
+                  <p className="mu" style={{ marginTop: 4 }}>
+                    Sube soportes o recaudos (máx. {maxMB} MB). Al enviar, se notificará por correo a la administración.
+                  </p>
+                  {avisoSubida && (
+                    <p className={avisoSubida.tipo === 'error' ? 'error' : 'exito'} role="status" style={{ marginTop: 10 }}>
+                      {avisoSubida.texto}
+                    </p>
+                  )}
+                  <form onSubmit={subirArchivoAOficina} style={{ marginTop: 14, display: 'grid', gap: 12 }}>
+                    <input
+                      type="file"
+                      disabled={!activo || subiendo}
+                      onChange={(e) => setArchivo(e.target.files?.[0] ?? null)}
+                    />
+                    <div className="fila" style={{ flexWrap: 'wrap' }}>
+                      <input
+                        type="text"
+                        placeholder="Título o referencia (opcional)"
+                        value={tituloSubida}
+                        disabled={!activo || subiendo}
+                        onChange={(e) => setTituloSubida(e.target.value)}
+                      />
+                      <input
+                        type="text"
+                        placeholder="Categoría (ej. Soportes, Retenciones)"
+                        value={categoriaSubida}
+                        disabled={!activo || subiendo}
+                        onChange={(e) => setCategoriaSubida(e.target.value)}
+                      />
+                      <input
+                        type="text"
+                        placeholder="Período (ej. Dic 2026)"
+                        value={periodoSubida}
+                        disabled={!activo || subiendo}
+                        onChange={(e) => setPeriodoSubida(e.target.value)}
+                      />
+                    </div>
+                    <input
+                      type="text"
+                      placeholder="Nota breve para la oficina (opcional)"
+                      value={notaSubida}
+                      disabled={!activo || subiendo}
+                      onChange={(e) => setNotaSubida(e.target.value)}
+                    />
+                    <div>
+                      <button className="btn" type="submit" disabled={!activo || subiendo || !archivo}>
+                        {subiendo ? 'Subiendo y notificando…' : 'Enviar a la oficina'}
+                      </button>
+                    </div>
+                  </form>
+                </section>
               </div>
 
               <aside className="tarjeta">
@@ -236,8 +369,7 @@ export default function ClientPortal() {
           </>
         )}
 
-        {pestana === 'datos' && mostrarDatos && <ClientData />}
-        {pestana === 'recursos' && mostrarRecursos && <ClientResources perfil={perfil} />}
+        {pestana === 'cartelera' && mostrarCartelera && <ClientResources perfil={perfil} />}
       </main>
       <Pie />
     </>
