@@ -32,7 +32,7 @@
 :root[data-theme="dark"] .on-dark { display: block !important; }
 
 /* ===== Base ===== */
-* { box-sizing: border-box; }
+*, *::before, *::after { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--tx); font: 400 16px/1.6 Inter, system-ui, sans-serif; }
 h1, h2, h3 { font-family: 'Cormorant Garamond', Georgia, serif; font-weight: 600; line-height: 1.1; margin: 0; }
 h1 { font-size: clamp(2.2rem, 5vw, 3.8rem); }
@@ -45,10 +45,10 @@ a { color: inherit; }
 
 /* ===== Estructura ===== */
 .contenedor { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
-.barra { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; min-height: 104px; border-bottom: 1px solid var(--ln); }
+.barra { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; min-height: 80px; padding: 10px 0; border-bottom: 1px solid var(--ln); }
 .barra .acciones { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .logo { display: flex; align-items: center; gap: 14px; text-decoration: none; color: inherit; }
-.logo img { width: 104px; height: auto; }
+.logo img { width: 76px; height: auto; }
 .logo-nombre { font: 600 1.3rem/1.15 'Cormorant Garamond', Georgia, serif; }
 .logo-nombre small { display: block; font: 500 .8rem Inter, sans-serif; color: var(--mu); }
 @media (max-width: 560px) { .logo-nombre { display: none; } }
@@ -61,7 +61,7 @@ a { color: inherit; }
 .btn-sec { background: transparent; color: var(--tx); border: 1px solid var(--mu); }
 .btn:disabled { opacity: .45; cursor: not-allowed; }
 .btn-chico { min-height: 36px; padding: 6px 14px; font-size: 14px; }
-.tarjeta { background: var(--sf); border: 1px solid var(--ln); border-radius: 16px; padding: 24px; }
+.tarjeta { background: var(--sf); border: 1px solid var(--ln); border-radius: 12px; padding: 20px; box-shadow: none; }
 .chip { display: inline-block; padding: 4px 12px; border-radius: 99px; font: 600 13px Inter, sans-serif; white-space: nowrap; }
 .chip.ok { background: var(--ok-bg); color: var(--ok-tx); }
 .chip.wa { background: var(--wa-bg); color: var(--wa-tx); }
@@ -80,16 +80,36 @@ input[type="file"] { padding: 9px 14px; height: auto; }
 /* ===== Tablas ===== */
 .tabla-wrap { overflow-x: auto; }
 table { width: 100%; border-collapse: collapse; }
-th { text-align: left; font: 600 14px Inter, sans-serif; color: var(--mu); padding: 12px; border-bottom: 1px solid var(--ln); }
-td { padding: 12px; border-bottom: 1px solid var(--ln); vertical-align: middle; }
+th { text-align: left; font: 600 12px/1.2 Inter, sans-serif; text-transform: uppercase; letter-spacing: .05em; color: var(--mu); padding: 10px 12px; border-bottom: 1px solid var(--ln); }
+td { padding: 14px 12px; border-bottom: 1px solid var(--ln); vertical-align: middle; }
 tr:last-child td { border-bottom: 0; }
 td select { min-width: 190px; }
 
 /* ===== Aviso de estatus ===== */
 .aviso { display: flex; justify-content: space-between; align-items: center; gap: 20px; flex-wrap: wrap; border-color: var(--go); margin: 32px 0 0; }
 
-/* ===== Pestañas del panel admin ===== */
-.pestanas { display: flex; gap: 8px; flex-wrap: wrap; margin: 24px 0; }
+/* ===== Pestañas editoriales (Admin y Portal cliente) ===== */
+.pestanas,
+.portal-nav { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--ln); padding-bottom: 0; margin: 20px 0 24px; }
+.pestanas .btn,
+.pestanas .btn-sec,
+.portal-nav .btn,
+.portal-nav .btn-sec {
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  color: var(--mu);
+  min-height: 40px;
+  padding: 8px 14px;
+}
+.pestanas .btn[aria-current="page"],
+.pestanas .btn[aria-pressed="true"],
+.portal-nav .btn[aria-pressed="true"] {
+  color: var(--tx);
+  border-bottom-color: var(--go);
+  background: transparent;
+}
 
 /* ===== Sitio público ===== */
 .hero { display: grid; grid-template-columns: 1.2fr 1fr; gap: 48px; align-items: center; padding: 64px 0; }
@@ -138,15 +158,15 @@ code { font: 500 .9em ui-monospace, Menlo, Consolas, monospace; background: var(
 
 /* Resumen (tarjetas con cifras) */
 .resumen { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 16px; margin-bottom: 20px; }
-.resumen .tarjeta { display: grid; gap: 6px; align-content: start; padding: 18px 20px; }
-.resumen strong { font: 600 2rem/1.1 'Cormorant Garamond', serif; }
+.resumen .tarjeta { display: grid; gap: 4px; align-content: start; padding: 16px 18px; }
+.resumen strong { font: 600 2rem/1.1 'Cormorant Garamond', serif; font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
 
 /* Tablas más legibles */
-tbody tr:hover { background: color-mix(in srgb, var(--go) 8%, transparent); }
+tbody tr:hover { background: color-mix(in srgb, var(--go) 5%, transparent); }
 thead th { position: sticky; top: 0; background: var(--sf); }
 
 /* Ventana de confirmación */
-.dialogo { max-width: 460px; width: calc(100% - 32px); border: 1px solid var(--ln); border-radius: 16px; background: var(--sf); color: var(--tx); padding: 24px; }
+.dialogo { max-width: 460px; width: calc(100% - 32px); border: 1px solid var(--ln); border-radius: 12px; background: var(--sf); color: var(--tx); padding: 24px; }
 .dialogo::backdrop { background: rgb(0 0 0 / .55); }
 .btn-peligro { background: #9B2C2C; color: #fff; }
 .btn-peligro:disabled { opacity: .45; }
@@ -164,9 +184,9 @@ thead th { position: sticky; top: 0; background: var(--sf); }
 span.miga { text-decoration: none; font-weight: 600; }
 .carpetas { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 16px; }
 .carpeta { display: grid; gap: 6px; align-content: start; text-align: left; font: inherit; color: inherit; cursor: pointer;
-  background: var(--sf); border: 1px solid var(--ln); border-radius: 16px; padding: 18px 20px; transition: border-color .2s; }
+  background: var(--sf); border: 1px solid var(--ln); border-radius: 12px; padding: 18px 20px; transition: border-color .2s; }
 .carpeta:hover, .carpeta:focus-visible { border-color: var(--go); }
-.zona-subida { border: 2px dashed var(--ln); border-radius: 16px; padding: 22px; text-align: center; background: var(--sf); }
+.zona-subida { border: 1.5px dashed var(--ln); border-radius: 12px; padding: 18px; text-align: center; background: color-mix(in srgb, var(--bg) 55%, var(--sf)); }
 .zona-subida.activa { border-color: var(--go); background: color-mix(in srgb, var(--go) 10%, var(--sf)); }
 .barra-uso { height: 8px; border-radius: 99px; background: var(--ln); overflow: hidden; margin: 6px 0 2px; }
 .barra-uso span { display: block; height: 100%; background: var(--acento); border-radius: 99px; }
