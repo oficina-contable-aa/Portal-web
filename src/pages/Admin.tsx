@@ -37,7 +37,7 @@ export default function Admin() {
   const [abrirCliente, setAbrirCliente] = useState<string | null>(null)
 
   return (
-    <>
+    <div className="admin-page">
       <div className="barra-wrap">
         <header className="contenedor barra">
           <Logo />
@@ -49,7 +49,7 @@ export default function Admin() {
         </header>
       </div>
 
-      <div className="admin-shell contenedor">
+      <div className="admin-shell">
         <aside className="admin-sidebar" aria-label="Secciones del panel">
           {PESTANAS.map(([id, nombre]) => {
             const esActiva = activa === id
@@ -70,7 +70,7 @@ export default function Admin() {
           })}
         </aside>
 
-        <main className="admin-main" style={{ paddingBottom: 64 }}>
+        <main className="admin-main">
           {activa === 'archivos' && <AdminFiles clienteInicial={abrirCliente} />}
           {activa === 'clientes' && (
             <AdminClients
@@ -89,6 +89,6 @@ export default function Admin() {
           {activa === 'seguridad' && <AdminSecurity />}
         </main>
       </div>
-    </>
+    </div>
   )
 }
