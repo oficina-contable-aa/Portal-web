@@ -11,7 +11,7 @@ import ClientResources from './client/ClientResources'
 
 type Documento = { id: string; title: string; category: string; period_label: string | null; created_at: string }
 type Descarga = { id: string; downloaded_at: string; documents: { title: string } | null }
-type PestanaCliente = 'documentos' | 'cartelera'
+type PestanaCliente = 'documentos' | 'subir' | 'cartelera'
 
 const MAX_ARCHIVOS_LOTE = 10
 
@@ -182,7 +182,6 @@ export default function ClientPortal() {
       })
     }
 
-    // Un solo correo por lote hacia la oficina
     const { error: mailError } = await supabase.functions.invoke('notify-office-upload', {
       body: {
         clientId: session.user.id,
@@ -230,8 +229,10 @@ export default function ClientPortal() {
 
   if (cfg.pedirAceptacionPrivacidad && !perfil.privacy_accepted_at) {
     return (
-      <>
-        <header className="contenedor barra"><Logo /><button className="btn btn-sec" onClick={salir}>Salir</button></header>
+      <div className="portal-page">
+        <div className="barra-wrap">
+          <header className="contenedor barra"><Logo /><button className="btn btn-sec" onClick={salir}>Salir</button></header>
+        </div>
         <main className="contenedor">
           <div className="tarjeta formulario">
             <h1 style={{ fontSize: '2.2rem' }}>Antes de continuar</h1>
@@ -245,192 +246,206 @@ export default function ClientPortal() {
             <button className="btn" disabled={!acepto} onClick={aceptarPrivacidad}>Continuar</button>
           </div>
         </main>
-      </>
+      </div>
     )
   }
 
   return (
-    <>
-      <header className="contenedor barra">
-        <Logo />
-        <div className="acciones">
-          <span className="mu">{perfil.company_name}</span>
-          <StatusChip status={perfil.status} />
-          <ThemeToggle />
-          <button className="btn btn-sec" onClick={salir}>Salir</button>
-        </div>
-      </header>
+    <div className="portal-page">
+      <div className="barra-wrap">
+        <header className="contenedor barra">
+          <Logo />
+          <div className="acciones">
+            <span className="mu">{perfil.company_name}</span>
+            <StatusChip status={perfil.status} />
+            <ThemeToggle />
+            <button className="btn btn-sec" onClick={salir}>Salir</button>
+          </div>
+        </header>
+      </div>
 
-      <main className="contenedor" style={{ paddingBottom: 48 }}>
-        {!activo && (
-          <section className="tarjeta aviso" role="alert">
-            <div>
-              <h2 style={{ fontSize: '1.9rem' }}>
-                {perfil.status === 'suspended' ? 'Cuenta suspendida' : 'Aviso de pago pendiente'}
-              </h2>
-              <p className="mu" style={{ marginTop: 4 }}>
-                Para subir o descargar tus documentos, comunícate con la administración y regulariza tu cuenta.
-              </p>
-            </div>
-            <a className="btn" href={contacto} target="_blank" rel="noreferrer">Contactar por WhatsApp</a>
-          </section>
-        )}
-
-        <nav className="fila" aria-label="Secciones del portal" style={{ margin: '24px 0 8px', flexWrap: 'wrap' }}>
+      <div className="portal-shell">
+        <aside className="portal-sidebar" aria-label="Secciones del portal">
           <button
             type="button"
-            className={pestana === 'documentos' ? 'btn' : 'btn btn-sec'}
-            aria-pressed={pestana === 'documentos'}
+            className={pestana === 'documentos' ? 'portal-nav-item is-active' : 'portal-nav-item'}
+            aria-current={pestana === 'documentos' ? 'page' : undefined}
             onClick={() => setPestana('documentos')}
           >
-            Mis documentos
+            Descargar archivos
+          </button>
+          <button
+            type="button"
+            className={pestana === 'subir' ? 'portal-nav-item is-active' : 'portal-nav-item'}
+            aria-current={pestana === 'subir' ? 'page' : undefined}
+            onClick={() => setPestana('subir')}
+          >
+            Cargar archivos
           </button>
           {mostrarCartelera && (
             <button
               type="button"
-              className={pestana === 'cartelera' ? 'btn' : 'btn btn-sec'}
-              aria-pressed={pestana === 'cartelera'}
+              className={pestana === 'cartelera' ? 'portal-nav-item is-active' : 'portal-nav-item'}
+              aria-current={pestana === 'cartelera' ? 'page' : undefined}
               onClick={() => setPestana('cartelera')}
             >
               Cartelera informativa
             </button>
           )}
-        </nav>
+        </aside>
 
-        {pestana === 'documentos' && (
-          <>
-            <h1 style={{ fontSize: '2.8rem', margin: '20px 0 16px' }}>Mis documentos</h1>
-
-            <div className="resumen">
-              <div className="tarjeta"><span className="mu">Documentos disponibles</span><strong>{cargando ? '…' : docs.length}</strong></div>
-              <div className="tarjeta"><span className="mu">Último documento</span><strong>{docs[0] ? fechaCorta(docs[0].created_at) : '—'}</strong></div>
-              <div className="tarjeta"><span className="mu">Estado de tu cuenta</span><StatusChip status={perfil.status} /></div>
-            </div>
-
-            {mensaje && <p className="error" role="alert">{mensaje}</p>}
-
-            <div className="portal-grid">
+        <main className="portal-main">
+          {!activo && (
+            <section className="tarjeta aviso" role="alert" style={{ marginTop: 0, marginBottom: 16 }}>
               <div>
-                <div className="fila" style={{ marginBottom: 12 }}>
-                  <div style={{ flex: '1 1 240px' }}>
-                    <label htmlFor="buscar" className="sr">Buscar documentos</label>
-                    <input id="buscar" type="search" placeholder="Buscar por nombre, categoría o período"
-                      value={busqueda} onChange={(e) => setBusqueda(e.target.value)} />
-                  </div>
-                  <div className="fila" role="group" aria-label="Filtrar por categoría">
-                    {categorias.map((c) => (
-                      <button key={c} className={categoria === c ? 'btn btn-chico' : 'btn btn-sec btn-chico'}
-                        aria-pressed={categoria === c} onClick={() => setCategoria(c)}>{c}</button>
-                    ))}
-                  </div>
-                </div>
+                <h2 style={{ fontSize: '1.7rem' }}>
+                  {perfil.status === 'suspended' ? 'Cuenta suspendida' : 'Aviso de pago pendiente'}
+                </h2>
+                <p className="mu" style={{ marginTop: 4 }}>
+                  Para subir o descargar tus documentos, comunícate con la administración y regulariza tu cuenta.
+                </p>
+              </div>
+              <a className="btn" href={contacto} target="_blank" rel="noreferrer">Contactar por WhatsApp</a>
+            </section>
+          )}
 
-                <div className="tarjeta" style={{ padding: '8px 16px' }}>
-                  <div className="tabla-wrap">
-                    <table>
-                      <thead><tr><th>Documento</th><th>Categoría</th><th>Período</th><th><span className="sr">Acción</span></th></tr></thead>
-                      <tbody>
-                        {cargando && <tr><td colSpan={4} className="mu">Cargando documentos…</td></tr>}
-                        {!cargando && docs.length === 0 && (
-                          <tr><td colSpan={4} className="mu">Aún no hay documentos disponibles. Cuando la oficina los suba, aparecerán aquí.</td></tr>
-                        )}
-                        {!cargando && docs.length > 0 && visibles.length === 0 && (
-                          <tr><td colSpan={4} className="mu">Ningún documento coincide con tu búsqueda.</td></tr>
-                        )}
-                        {visibles.map((d) => (
-                          <tr key={d.id}>
-                            <td>{d.title}</td>
-                            <td className="mu">{d.category}</td>
-                            <td className="mu">{d.period_label ?? '—'}</td>
-                            <td>
-                              <button className="btn btn-chico" disabled={!activo || ocupado === d.id} onClick={() => descargar(d.id)}>
-                                {ocupado === d.id ? 'Preparando…' : 'Descargar'}
-                              </button>
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
+          {pestana === 'documentos' && (
+            <>
+              <h1 style={{ fontSize: '2.5rem', marginBottom: 12 }}>Mis documentos</h1>
 
-                <section className="tarjeta" style={{ marginTop: 20 }}>
-                  <h3>Enviar archivos a la oficina</h3>
-                  <p className="mu" style={{ marginTop: 4 }}>
-                    Sube soportes o recaudos (máx. {maxMB} MB por archivo, hasta {MAX_ARCHIVOS_LOTE} por envío). Al enviar, se notificará por correo a la administración.
-                  </p>
-                  {avisoSubida && (
-                    <p className={avisoSubida.tipo === 'error' ? 'error' : 'exito'} role="status" style={{ marginTop: 10 }}>
-                      {avisoSubida.texto}
-                    </p>
-                  )}
-                  <form onSubmit={subirArchivosAOficina} style={{ marginTop: 14, display: 'grid', gap: 12 }}>
-                    <input
-                      type="file"
-                      multiple
-                      disabled={!activo || subiendo}
-                      onChange={(e) => setArchivos(Array.from(e.target.files ?? []))}
-                    />
-                    {archivos.length > 0 && (
-                      <p className="mu" style={{ margin: 0 }}>
-                        Seleccionados ({archivos.length}): {archivos.map((f) => f.name).join(', ')}
-                      </p>
-                    )}
-                    <div className="fila" style={{ flexWrap: 'wrap' }}>
-                      <input
-                        type="text"
-                        placeholder="Título o referencia del lote (opcional)"
-                        value={tituloSubida}
-                        disabled={!activo || subiendo}
-                        onChange={(e) => setTituloSubida(e.target.value)}
-                      />
-                      <input
-                        type="text"
-                        placeholder="Categoría (ej. Soportes, Retenciones)"
-                        value={categoriaSubida}
-                        disabled={!activo || subiendo}
-                        onChange={(e) => setCategoriaSubida(e.target.value)}
-                      />
-                      <input
-                        type="text"
-                        placeholder="Período (ej. Dic 2026)"
-                        value={periodoSubida}
-                        disabled={!activo || subiendo}
-                        onChange={(e) => setPeriodoSubida(e.target.value)}
-                      />
-                    </div>
-                    <input
-                      type="text"
-                      placeholder="Nota breve para la oficina (opcional)"
-                      value={notaSubida}
-                      disabled={!activo || subiendo}
-                      onChange={(e) => setNotaSubida(e.target.value)}
-                    />
-                    <div>
-                      <button className="btn" type="submit" disabled={!activo || subiendo || archivos.length === 0}>
-                        {subiendo ? 'Subiendo lote y notificando…' : `Enviar ${archivos.length > 1 ? `(${archivos.length}) ` : ''}a la oficina`}
-                      </button>
-                    </div>
-                  </form>
-                </section>
+              <div className="resumen">
+                <div className="tarjeta"><span className="mu">Documentos disponibles</span><strong>{cargando ? '…' : docs.length}</strong></div>
+                <div className="tarjeta"><span className="mu">Último documento</span><strong>{docs[0] ? fechaCorta(docs[0].created_at) : '—'}</strong></div>
+                <div className="tarjeta"><span className="mu">Estado de tu cuenta</span><StatusChip status={perfil.status} /></div>
               </div>
 
-              <aside className="tarjeta">
-                <h3>Descargas recientes</h3>
-                {historial.length === 0 && <p className="mu" style={{ marginTop: 8 }}>Todavía no has descargado documentos.</p>}
-                {historial.map((h) => (
-                  <p className="mu" key={h.id} style={{ marginTop: 12 }}>
-                    {h.documents?.title ?? 'Documento eliminado'}<br />{fecha(h.downloaded_at)}
-                  </p>
-                ))}
-              </aside>
-            </div>
-          </>
-        )}
+              {mensaje && <p className="error" role="alert">{mensaje}</p>}
 
-        {pestana === 'cartelera' && mostrarCartelera && <ClientResources perfil={perfil} />}
-      </main>
+              <div className="portal-grid">
+                <div>
+                  <div className="fila" style={{ marginBottom: 12 }}>
+                    <div style={{ flex: '1 1 240px' }}>
+                      <label htmlFor="buscar" className="sr">Buscar documentos</label>
+                      <input id="buscar" type="search" placeholder="Buscar por nombre, categoría o período"
+                        value={busqueda} onChange={(e) => setBusqueda(e.target.value)} />
+                    </div>
+                    <div className="fila" role="group" aria-label="Filtrar por categoría">
+                      {categorias.map((c) => (
+                        <button key={c} className={categoria === c ? 'btn btn-chico' : 'btn btn-sec btn-chico'}
+                          aria-pressed={categoria === c} onClick={() => setCategoria(c)}>{c}</button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="tarjeta" style={{ padding: '8px 16px' }}>
+                    <div className="tabla-wrap">
+                      <table>
+                        <thead><tr><th>Documento</th><th>Categoría</th><th>Período</th><th><span className="sr">Acción</span></th></tr></thead>
+                        <tbody>
+                          {cargando && <tr><td colSpan={4} className="mu">Cargando documentos…</td></tr>}
+                          {!cargando && docs.length === 0 && (
+                            <tr><td colSpan={4} className="mu">Aún no hay documentos disponibles. Cuando la oficina los suba, aparecerán aquí.</td></tr>
+                          )}
+                          {!cargando && docs.length > 0 && visibles.length === 0 && (
+                            <tr><td colSpan={4} className="mu">Ningún documento coincide con tu búsqueda.</td></tr>
+                          )}
+                          {visibles.map((d) => (
+                            <tr key={d.id}>
+                              <td>{d.title}</td>
+                              <td className="mu">{d.category}</td>
+                              <td className="mu">{d.period_label ?? '—'}</td>
+                              <td>
+                                <button className="btn btn-chico" disabled={!activo || ocupado === d.id} onClick={() => descargar(d.id)}>
+                                  {ocupado === d.id ? 'Preparando…' : 'Descargar'}
+                                </button>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                </div>
+
+                <aside className="tarjeta">
+                  <h3>Descargas recientes</h3>
+                  {historial.length === 0 && <p className="mu" style={{ marginTop: 8 }}>Todavía no has descargado documentos.</p>}
+                  {historial.map((h) => (
+                    <p className="mu" key={h.id} style={{ marginTop: 12 }}>
+                      {h.documents?.title ?? 'Documento eliminado'}<br />{fecha(h.downloaded_at)}
+                    </p>
+                  ))}
+                </aside>
+              </div>
+            </>
+          )}
+
+          {pestana === 'subir' && (
+            <section className="tarjeta">
+              <h1 style={{ fontSize: '2.3rem' }}>Enviar archivos a la oficina</h1>
+              <p className="mu" style={{ marginTop: 6 }}>
+                Sube soportes o recaudos (máx. {maxMB} MB por archivo, hasta {MAX_ARCHIVOS_LOTE} por envío). Al enviar, se notificará por correo a la administración.
+              </p>
+              {avisoSubida && (
+                <p className={avisoSubida.tipo === 'error' ? 'error' : 'exito'} role="status" style={{ marginTop: 10 }}>
+                  {avisoSubida.texto}
+                </p>
+              )}
+              <form onSubmit={subirArchivosAOficina} style={{ marginTop: 14, display: 'grid', gap: 12 }}>
+                <input
+                  type="file"
+                  multiple
+                  disabled={!activo || subiendo}
+                  onChange={(e) => setArchivos(Array.from(e.target.files ?? []))}
+                />
+                {archivos.length > 0 && (
+                  <p className="mu" style={{ margin: 0 }}>
+                    Seleccionados ({archivos.length}): {archivos.map((f) => f.name).join(', ')}
+                  </p>
+                )}
+                <div className="fila" style={{ flexWrap: 'wrap' }}>
+                  <input
+                    type="text"
+                    placeholder="Título o referencia del lote (opcional)"
+                    value={tituloSubida}
+                    disabled={!activo || subiendo}
+                    onChange={(e) => setTituloSubida(e.target.value)}
+                  />
+                  <input
+                    type="text"
+                    placeholder="Categoría (ej. Soportes, Retenciones)"
+                    value={categoriaSubida}
+                    disabled={!activo || subiendo}
+                    onChange={(e) => setCategoriaSubida(e.target.value)}
+                  />
+                  <input
+                    type="text"
+                    placeholder="Período (ej. Dic 2026)"
+                    value={periodoSubida}
+                    disabled={!activo || subiendo}
+                    onChange={(e) => setPeriodoSubida(e.target.value)}
+                  />
+                </div>
+                <input
+                  type="text"
+                  placeholder="Nota breve para la oficina (opcional)"
+                  value={notaSubida}
+                  disabled={!activo || subiendo}
+                  onChange={(e) => setNotaSubida(e.target.value)}
+                />
+                <div>
+                  <button className="btn" type="submit" disabled={!activo || subiendo || archivos.length === 0}>
+                    {subiendo ? 'Subiendo lote y notificando…' : `Enviar ${archivos.length > 1 ? `(${archivos.length}) ` : ''}a la oficina`}
+                  </button>
+                </div>
+              </form>
+            </section>
+          )}
+
+          {pestana === 'cartelera' && mostrarCartelera && <ClientResources perfil={perfil} />}
+        </main>
+      </div>
       <Pie />
-    </>
+    </div>
   )
 }
