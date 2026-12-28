@@ -89,52 +89,139 @@ export default function ClientPortal() {
     setTimeout(cargar, 1500)
   }
 
-  const subirArchivoAOficina = async (e: FormEvent) => {
-    e.preventDefault()
-    setAvisoSubida(null)
+ // Reemplaza: const [archivo, setArchivo] = useState<File | null>(null)
+const [archivos, setArchivos] = useState<File[]>([])
+const MAX_ARCHIVOS_LOTE = 10
 
-    if (!activo || !session?.user?.id || !perfil) {
-      return setAvisoSubida({ tipo: 'error', texto: 'Tu cuenta no está habilitada para subir archivos.' })
-    }
-    if (!archivo) {
-      return setAvisoSubida({ tipo: 'error', texto: 'Selecciona un archivo antes de enviar.' })
-    }
-    if (archivo.size > maxMB * 1024 * 1024) {
-      return setAvisoSubida({ tipo: 'error', texto: `El archivo supera el límite de ${maxMB} MB.` })
-    }
+const subirArchivosAOficina = async (e: FormEvent) => {
+  e.preventDefault()
+  setAvisoSubida(null)
 
-    setSubiendo(true)
-    const limpio = archivo.name.replace(/[^a-zA-Z0-9._-]/g, '_')
-    const storagePath = `${session.user.id}/${Date.now()}-${limpio}`
-    const title = (tituloSubida.trim() || archivo.name)
+  if (!activo || !session?.user?.id || !perfil) {
+    return setAvisoSubida({ tipo: 'error', texto: 'Tu cuenta no está habilitada para subir archivos.' })
+  }
+  if (archivos.length === 0) {
+    return setAvisoSubida({ tipo: 'error', texto: 'Selecciona al menos un archivo antes de enviar.' })
+  }
+  if (archivos.length > MAX_ARCHIVOS_LOTE) {
+    return setAvisoSubida({ tipo: 'error', texto: `Puedes enviar hasta ${MAX_ARCHIVOS_LOTE} archivos por lote.` })
+  }
+
+  const limiteBytes = maxMB * 1024 * 1024
+  const excedidos = archivos.filter((f) => f.size > limiteBytes)
+  if (excedidos.length > 0) {
+    return setAvisoSubida({
+      tipo: 'error',
+      texto: `Estos archivos superan ${maxMB} MB: ${excedidos.map((f) => f.name).join(', ')}.`,
+    })
+  }
+
+  setSubiendo(true)
+
+  const categoriaFinal = categoriaSubida.trim() || 'Soportes'
+  const periodoFinal = periodoSubida.trim() || null
+  const notaFinal = notaSubida.trim() || null
+  const baseTitulo = tituloSubida.trim()
+
+  const filasParaInsertar: Array<{
+    client_id: string
+    title: string
+    category: string
+    period_label: string | null
+    notes: string | null
+    file_name: string
+    file_path: string
+  }> = []
+
+  const rutasSubidas: string[] = []
+
+  for (let i = 0; i < archivos.length; i++) {
+    const file = archivos[i]
+    const limpio = file.name.replace(/[^a-zA-Z0-9._-]/g, '_')
+    const storagePath = `${session.user.id}/${Date.now()}-${i}-${limpio}`
+    const title = baseTitulo
+      ? (archivos.length > 1 ? `${baseTitulo} (${i + 1})` : baseTitulo)
+      : file.name
 
     const { error: uploadError } = await supabase.storage
       .from('client-uploads')
-      .upload(storagePath, archivo, { upsert: false })
+      .upload(storagePath, file, { upsert: false })
 
     if (uploadError) {
+      // Limpia los archivos ya subidos en este lote si uno falla
+      if (rutasSubidas.length > 0) {
+        await supabase.storage.from('client-uploads').remove(rutasSubidas)
+      }
       setSubiendo(false)
-      return setAvisoSubida({ tipo: 'error', texto: `No se pudo subir el archivo: ${uploadError.message}` })
-    }
-
-    const { data: registro, error: insertError } = await supabase
-      .from('client_uploads')
-      .insert({
-        client_id: session.user.id,
-        title,
-        category: categoriaSubida.trim() || 'Soportes',
-        period_label: periodoSubida.trim() || null,
-        notes: notaSubida.trim() || null,
-        file_name: archivo.name,
-        file_path: storagePath,
+      return setAvisoSubida({
+        tipo: 'error',
+        texto: `Falló al subir "${file.name}": ${uploadError.message}`,
       })
-      .select('id')
-      .single()
-
-    if (insertError) {
-      setSubiendo(false)
-      return setAvisoSubida({ tipo: 'error', texto: `Archivo subido, pero falló el registro: ${insertError.message}` })
     }
+
+    rutasSubidas.push(storagePath)
+    filasParaInsertar.push({
+      client_id: session.user.id,
+      title,
+      category: categoriaFinal,
+      period_label: periodoFinal,
+      notes: notaFinal,
+      file_name: file.name,
+      file_path: storagePath,
+    })
+  }
+
+  const { data: registros, error: insertError } = await supabase
+    .from('client_uploads')
+    .insert(filasParaInsertar)
+    .select('id,title,file_name,category,period_label')
+
+  if (insertError) {
+    await supabase.storage.from('client-uploads').remove(rutasSubidas)
+    setSubiendo(false)
+    return setAvisoSubida({
+      tipo: 'error',
+      texto: `Archivos revertidos porque falló el registro en base de datos: ${insertError.message}`,
+    })
+  }
+
+  // Un solo correo por lote hacia la oficina
+  const { error: mailError } = await supabase.functions.invoke('notify-office-upload', {
+    body: {
+      clientId: session.user.id,
+      companyName: perfil.company_name,
+      rif: perfil.rif,
+      category: categoriaFinal,
+      periodLabel: periodoFinal,
+      notes: notaFinal,
+      files: (registros ?? filasParaInsertar).map((r) => ({
+        uploadId: 'id' in r ? r.id : null,
+        title: r.title,
+        fileName: r.file_name,
+        category: r.category,
+        periodLabel: r.period_label,
+      })),
+    },
+  })
+
+  setSubiendo(false)
+  setArchivos([])
+  setTituloSubida('')
+  setPeriodoSubida('')
+  setNotaSubida('')
+
+  if (mailError) {
+    return setAvisoSubida({
+      tipo: 'exito',
+      texto: `${filasParaInsertar.length} archivo(s) guardado(s), pero falló el envío del correo resumen a la oficina.`,
+    })
+  }
+
+  setAvisoSubida({
+    tipo: 'exito',
+    texto: `${filasParaInsertar.length} archivo(s) enviado(s). Se envió un solo correo de notificación a la oficina.`,
+  })
+}
 
     // Notifica al correo de la oficina (Edge Function pendiente de desplegar)
     const { error: mailError } = await supabase.functions.invoke('notify-office-upload', {
@@ -311,51 +398,54 @@ export default function ClientPortal() {
                       {avisoSubida.texto}
                     </p>
                   )}
-                  <form onSubmit={subirArchivoAOficina} style={{ marginTop: 14, display: 'grid', gap: 12 }}>
-                    <input
-                      type="file"
-                      disabled={!activo || subiendo}
-                      onChange={(e) => setArchivo(e.target.files?.[0] ?? null)}
-                    />
-                    <div className="fila" style={{ flexWrap: 'wrap' }}>
-                      <input
-                        type="text"
-                        placeholder="Título o referencia (opcional)"
-                        value={tituloSubida}
-                        disabled={!activo || subiendo}
-                        onChange={(e) => setTituloSubida(e.target.value)}
-                      />
-                      <input
-                        type="text"
-                        placeholder="Categoría (ej. Soportes, Retenciones)"
-                        value={categoriaSubida}
-                        disabled={!activo || subiendo}
-                        onChange={(e) => setCategoriaSubida(e.target.value)}
-                      />
-                      <input
-                        type="text"
-                        placeholder="Período (ej. Dic 2026)"
-                        value={periodoSubida}
-                        disabled={!activo || subiendo}
-                        onChange={(e) => setPeriodoSubida(e.target.value)}
-                      />
-                    </div>
-                    <input
-                      type="text"
-                      placeholder="Nota breve para la oficina (opcional)"
-                      value={notaSubida}
-                      disabled={!activo || subiendo}
-                      onChange={(e) => setNotaSubida(e.target.value)}
-                    />
-                    <div>
-                      <button className="btn" type="submit" disabled={!activo || subiendo || !archivo}>
-                        {subiendo ? 'Subiendo y notificando…' : 'Enviar a la oficina'}
-                      </button>
-                    </div>
-                  </form>
-                </section>
-              </div>
-
+                 <form onSubmit={subirArchivosAOficina} style={{ marginTop: 14, display: 'grid', gap: 12 }}>
+  <input
+    type="file"
+    multiple
+    disabled={!activo || subiendo}
+    onChange={(e) => setArchivos(Array.from(e.target.files ?? []))}
+  />
+  {archivos.length > 0 && (
+    <p className="mu" style={{ margin: 0 }}>
+      Seleccionados ({archivos.length}): {archivos.map((f) => f.name).join(', ')}
+    </p>
+  )}
+  <div className="fila" style={{ flexWrap: 'wrap' }}>
+    <input
+      type="text"
+      placeholder="Título o referencia del lote (opcional)"
+      value={tituloSubida}
+      disabled={!activo || subiendo}
+      onChange={(e) => setTituloSubida(e.target.value)}
+    />
+    <input
+      type="text"
+      placeholder="Categoría (ej. Soportes, Retenciones)"
+      value={categoriaSubida}
+      disabled={!activo || subiendo}
+      onChange={(e) => setCategoriaSubida(e.target.value)}
+    />
+    <input
+      type="text"
+      placeholder="Período (ej. Dic 2026)"
+      value={periodoSubida}
+      disabled={!activo || subiendo}
+      onChange={(e) => setPeriodoSubida(e.target.value)}
+    />
+  </div>
+  <input
+    type="text"
+    placeholder="Nota breve para la oficina (opcional)"
+    value={notaSubida}
+    disabled={!activo || subiendo}
+    onChange={(e) => setNotaSubida(e.target.value)}
+  />
+  <div>
+    <button className="btn" type="submit" disabled={!activo || subiendo || archivos.length === 0}>
+      {subiendo ? 'Subiendo lote y notificando…' : `Enviar ${archivos.length > 1 ? `(${archivos.length}) ` : ''}a la oficina`}
+    </button>
+  </div>
+</form>
               <aside className="tarjeta">
                 <h3>Descargas recientes</h3>
                 {historial.length === 0 && <p className="mu" style={{ marginTop: 8 }}>Todavía no has descargado documentos.</p>}
