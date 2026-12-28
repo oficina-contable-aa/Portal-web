@@ -10,33 +10,30 @@ import AdminDownloads from './admin/AdminDownloads'
 import AdminImport from './admin/AdminImport'
 import AdminActivity from './admin/AdminActivity'
 import AdminSecurity from './admin/AdminSecurity'
-import AdminDueDates from './admin/AdminDueDates'
-import AdminTemplates from './admin/AdminTemplates'
 import AdminResources from './admin/AdminResources'
+import AdminUploadsInbox from './admin/AdminUploadsInbox'
 
 const TODAS = [
   ['archivos', 'Archivos'],
   ['clientes', 'Clientes'],
   ['documentos', 'Subir documentos'],
-  ['fiscal', 'Control fiscal'],
-  ['vencimientos', 'Vencimientos'],
-  ['formularios', 'Formularios'],
-  ['recursos', 'Recursos'],
+  ['subidas', 'Subidas de clientes'],
+  ['recursos', 'Cartelera informativa'],
   ['historial', 'Historial de descargas'],
   ['importar', 'Importar Excel'],
   ['actividad', 'Actividad'],
   ['seguridad', 'Seguridad'],
 ] as const
+
 type Pestana = (typeof TODAS)[number][0]
-// Las pestañas de la Fase 2 se muestran según los módulos activos en config.ts
+
 const PESTANAS = TODAS.filter(([id]) =>
-  (['fiscal', 'vencimientos', 'formularios'].includes(id) ? CONFIG.moduloDatos : true) &&
-  (id === 'recursos' ? CONFIG.moduloRecursos : true))
+  id === 'recursos' ? CONFIG.moduloRecursos !== false : true,
+)
 
 export default function Admin() {
   const { salir } = useAuth()
   const [activa, setActiva] = useState<Pestana>('archivos')
-  // Cliente cuya carpeta se abre al pasar a la pestaña Archivos (por ejemplo, desde la lista de clientes)
   const [abrirCliente, setAbrirCliente] = useState<string | null>(null)
 
   return (
@@ -52,18 +49,31 @@ export default function Admin() {
       <main className="contenedor" style={{ paddingBottom: 64 }}>
         <nav className="pestanas" aria-label="Secciones del panel">
           {PESTANAS.map(([id, nombre]) => (
-            <button key={id} className={activa === id ? 'btn' : 'btn btn-sec'} onClick={() => { if (id === 'archivos') setAbrirCliente(null); setActiva(id) }}
-              aria-current={activa === id ? 'page' : undefined}>
+            <button
+              key={id}
+              className={activa === id ? 'btn' : 'btn btn-sec'}
+              onClick={() => {
+                if (id === 'archivos') setAbrirCliente(null)
+                setActiva(id)
+              }}
+              aria-current={activa === id ? 'page' : undefined}
+            >
               {nombre}
             </button>
           ))}
         </nav>
+
         {activa === 'archivos' && <AdminFiles clienteInicial={abrirCliente} />}
-        {activa === 'clientes' && <AdminClients onVerArchivos={(id) => { setAbrirCliente(id); setActiva('archivos') }} />}
+        {activa === 'clientes' && (
+          <AdminClients
+            onVerArchivos={(id) => {
+              setAbrirCliente(id)
+              setActiva('archivos')
+            }}
+          />
+        )}
         {activa === 'documentos' && <AdminDocuments />}
-        {activa === 'fiscal' && <AdminFiscal />}
-        {activa === 'vencimientos' && <AdminDueDates />}
-        {activa === 'formularios' && <AdminTemplates />}
+        {activa === 'subidas' && <AdminUploadsInbox />}
         {activa === 'recursos' && <AdminResources />}
         {activa === 'historial' && <AdminDownloads />}
         {activa === 'importar' && <AdminImport />}
