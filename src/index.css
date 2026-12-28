@@ -241,4 +241,111 @@ thead th { position: sticky; top: 0; background-color: var(--sf); background-ima
 /* Respeta a quien prefiere menos movimiento */
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; scroll-behavior: auto !important; } }
 
-/* ===== Explorador de archivos (administr
+/* ===== Explorador de archivos (administración) ===== */
+.migas { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0 0 16px; color: var(--mu); }
+.miga { background: none; border: 0; padding: 4px 2px; font: inherit; color: var(--tx); cursor: pointer; text-decoration: underline; text-underline-offset: 4px; text-decoration-color: var(--go); }
+.miga[aria-current="page"] { text-decoration: none; font-weight: 600; cursor: default; }
+span.miga { text-decoration: none; font-weight: 600; }
+.carpetas { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 16px; }
+.carpeta { display: grid; gap: 6px; align-content: start; text-align: left; font: inherit; color: inherit; cursor: pointer;
+  background-color: var(--sf); background-image: none; border: 1px solid var(--ln); border-top: 3px solid color-mix(in srgb, var(--acento) 45%, var(--ln)); border-radius: 12px; padding: 18px 20px; transition: border-color .2s; }
+.carpeta:hover, .carpeta:focus-visible { border-color: var(--go); }
+.zona-subida { border: 1.5px dashed var(--ln); border-radius: 12px; padding: 18px; text-align: center; background-color: var(--sf); background-image: none; }
+.zona-subida.activa { border-color: var(--go); background: color-mix(in srgb, var(--go) 10%, var(--sf)); }
+.barra-uso { height: 8px; border-radius: 99px; background: var(--ln); overflow: hidden; margin: 6px 0 2px; }
+.barra-uso span { display: block; height: 100%; background: var(--acento); border-radius: 99px; }
+.barra-uso span.alto { background: var(--er); }
+.seleccion-barra { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; padding: 10px 16px; margin-bottom: 12px;
+  background: color-mix(in srgb, var(--go) 14%, var(--sf)); border: 1px solid var(--go); border-radius: 10px; }
+tr.fila-sel { background: color-mix(in srgb, var(--go) 12%, transparent); }
+
+/* ===== Layout Sidebar (Admin y Portal cliente) ===== */
+.admin-page,
+.portal-page {
+  min-height: 100vh;
+}
+
+.admin-shell,
+.portal-shell {
+  max-width: 1360px;
+  margin: 0 auto;
+  padding: 24px;
+  display: grid;
+  grid-template-columns: minmax(220px, 1fr) 3fr;
+  gap: 24px;
+  align-items: start;
+}
+
+.admin-sidebar,
+.portal-sidebar {
+  position: sticky;
+  top: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px;
+  background-color: var(--grafito);
+  background-image: none;
+  border: 1px solid var(--ln);
+  border-radius: 12px;
+}
+
+.admin-nav-item,
+.portal-nav-item {
+  width: 100%;
+  text-align: left;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--marfil);
+  font: 500 14px Inter, sans-serif;
+  cursor: pointer;
+}
+
+.admin-nav-item:hover,
+.portal-nav-item:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.admin-nav-item.is-active,
+.portal-nav-item.is-active {
+  background: var(--verde-bosque);
+  color: var(--marfil);
+  box-shadow: inset 3px 0 0 var(--go);
+}
+
+.admin-main,
+.portal-main {
+  min-width: 0;
+  padding-bottom: 64px;
+}
+
+.admin-page .tarjeta,
+.admin-page .carpeta,
+.admin-page .zona-subida,
+.admin-page .dialogo,
+.portal-page .tarjeta {
+  background-color: var(--sf);
+  background-image: none;
+  border-color: var(--ln);
+  color: var(--tx);
+}
+
+.admin-page thead th,
+.portal-page thead th {
+  background-color: var(--sf);
+  background-image: none;
+}
+
+@media (max-width: 900px) {
+  .admin-shell,
+  .portal-shell {
+    grid-template-columns: 1fr;
+  }
+
+  .admin-sidebar,
+  .portal-sidebar {
+    position: static;
+  }
+}
