@@ -42,7 +42,7 @@ export default function ClientResources({ perfil }: { perfil: Perfil }) {
 
   return (
     <>
-      <h1 style={{ fontSize: '2.8rem', margin: '8px 0 8px' }}>Recursos</h1>
+      <h1 style={{ fontSize: '2.8rem', margin: '8px 0 8px' }}>Cartelera Informatva</h1>
       <p className="mu" style={{ marginBottom: 16 }}>Comunicados, normativas explicadas, plantillas e instructivos de la oficina.</p>
       <p className="tarjeta aviso-legal" role="note">{avisoRecursos}</p>
       {!activo && <p className="error" role="alert">El centro de recursos está disponible para cuentas activas. Comunícate con la oficina.</p>}
