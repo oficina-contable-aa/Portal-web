@@ -18,11 +18,12 @@ export const CONFIG = {
   // Tamaño máximo por archivo (en MB)
   maxMB: 20,
   // Cuota de almacenamiento de referencia en GB (ej. 1 GB en plan gratuito de Supabase)
-cuotaGB: 100,
+  cuotaGB: 100,
   // Extensiones permitidas para subir documentos
   extensionesPermitidas: ['.pdf', '.xlsx', '.xls', '.csv', '.doc', '.docx', '.jpg', '.jpeg', '.png'],
-  // Módulos de Fase 2 visibles en el panel de administración
-  moduloDatos: true,
+  // Módulos del portal: solo intercambio bidireccional de archivos y cartelera informativa
+  moduloDatos: false,
+  moduloControlFiscal: false,
   moduloRecursos: true,
 
   // ---- Opciones (se activan o desactivan aquí) ----
@@ -86,7 +87,7 @@ export const waLink = (mensaje: string) =>
 // ¿Sigue el número de ejemplo? (para avisar en pantalla)
 export const whatsappPendiente = CONFIG.whatsapp.includes('X')
 
-// --- Estados de período para Fase 2 (Control Fiscal) ---
+// --- Estados de período (mantenidos por compatibilidad si algún archivo los importa) ---
 export type EstadoPeriodo = 'pending' | 'ready' | 'overdue' | string
 
 export const ESTADOS_PERIODO: Record<string, { label: string; clase: string }> = {
@@ -125,7 +126,7 @@ export const CATEGORIAS_PLANTILLA: Record<string, { label: string; clase: string
   comunicado: { label: 'Comunicado', clase: 'chip-wa' },
 }
 
-// --- Tipos de recurso para Fase 2 (Recursos / Guías) ---
+// --- Tipos de recurso para Cartelera informativa ---
 export type TipoRecurso = 'guia' | 'plantilla' | 'normativa' | 'aviso' | string
 
 export const TIPOS_RECURSO: Record<string, { label: string; clase?: string }> = {
