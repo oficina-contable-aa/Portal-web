@@ -16,6 +16,7 @@ import AdminUploadsInbox from './admin/AdminUploadsInbox'
 const TODAS = [
   ['archivos', 'Archivos'],
   ['clientes', 'Clientes'],
+  ['nuevo-cliente', 'Nuevo cliente'],
   ['documentos', 'Subir documentos'],
   ['subidas', 'Subidas de clientes'],
   ['recursos', 'Cartelera informativa'],
@@ -35,6 +36,7 @@ export default function Admin() {
   const { salir } = useAuth()
   const [activa, setActiva] = useState<Pestana>('archivos')
   const [abrirCliente, setAbrirCliente] = useState<string | null>(null)
+  const [clienteVersion, setClienteVersion] = useState(0)
 
   return (
     <div className="admin-page">
@@ -74,9 +76,21 @@ export default function Admin() {
           {activa === 'archivos' && <AdminFiles clienteInicial={abrirCliente} />}
           {activa === 'clientes' && (
             <AdminClients
+              key={`lista-${clienteVersion}`}
+              modo="lista"
               onVerArchivos={(id) => {
                 setAbrirCliente(id)
                 setActiva('archivos')
+              }}
+              onIrNuevoCliente={() => setActiva('nuevo-cliente')}
+            />
+          )}
+          {activa === 'nuevo-cliente' && (
+            <AdminClients
+              modo="crear"
+              onClienteCreado={() => {
+                setClienteVersion((v) => v + 1)
+                setActiva('clientes')
               }}
             />
           )}
