@@ -111,6 +111,12 @@ export default function ClientPortal() {
     return new Date(minTs).toISOString()
   }, [docs])
 
+  const primerCargaFecha = useMemo(() => {
+    if (cargasRecientes.length === 0) return null
+    const minTs = Math.min(...cargasRecientes.map((c) => new Date(c.created_at).getTime()))
+    return new Date(minTs).toISOString()
+  }, [cargasRecientes])
+
   const ultimaActualizacionFecha = docs[0]?.created_at ?? null
   const ultimaCargaFecha = cargasRecientes[0]?.created_at ?? null
 
@@ -473,7 +479,9 @@ export default function ClientPortal() {
                 <div className="tarjeta">
                   <span className="mu">Cargas acumuladas</span>
                   <strong>{cargando ? '…' : totalCargas}</strong>
-                  <small className="mu">Límite: {maxMB} MB · hasta {MAX_ARCHIVOS_LOTE} por lote</small>
+                  <small className="mu">
+                    {primerCargaFecha ? `Desde el ${fechaCorta(primerCargaFecha)}` : 'Sin envíos iniciales'}
+                  </small>
                 </div>
                 <div className="tarjeta">
                   <span className="mu">Última actualización</span>
@@ -481,9 +489,9 @@ export default function ClientPortal() {
                   <small className="mu">Último envío registrado</small>
                 </div>
                 <div className="tarjeta">
-                  <span className="mu">Descargas acumuladas</span>
-                  <strong>{cargando ? '…' : totalDescargas}</strong>
-                  <div style={{ marginTop: 4 }}><StatusChip status={perfil.status} /></div>
+                  <span className="mu">Límite de envío</span>
+                  <strong>{maxMB} MB</strong>
+                  <small className="mu">Hasta {MAX_ARCHIVOS_LOTE} archivos por lote</small>
                 </div>
               </div>
 
