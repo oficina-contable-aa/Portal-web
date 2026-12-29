@@ -11,9 +11,21 @@ export type Cliente = {
   contact_name: string | null; whatsapp: string | null; status: Estatus; archived: boolean
 }
 type Accion = { tipo: 'archivar' | 'restaurar' | 'eliminar'; cliente: Cliente } | null
+type Props = {
+  modo?: 'lista' | 'crear'
+  onVerArchivos?: (clientId: string) => void
+  onIrNuevoCliente?: () => void
+  onClienteCreado?: () => void
+}
+
 const vacio = { company_name: '', email: '', rif: '', contact_name: '', whatsapp: '', status: 'active' as Estatus }
 
-export default function AdminClients() {
+export default function AdminClients({
+  modo = 'lista',
+  onVerArchivos,
+  onIrNuevoCliente,
+  onClienteCreado,
+}: Props) {
   const [clientes, setClientes] = useState<Cliente[]>([])
   const [notas, setNotas] = useState<Record<string, string>>({})
   const [busqueda, setBusqueda] = useState('')
@@ -32,7 +44,10 @@ export default function AdminClients() {
     setClientes((c.data as Cliente[]) ?? [])
     setNotas(Object.fromEntries(((n.data as { client_id: string; note: string }[]) ?? []).map((x) => [x.client_id, x.note])))
   }, [])
-  useEffect(() => { cargar() }, [cargar])
+
+  useEffect(() => {
+    if (modo === 'lista') void cargar()
+  }, [cargar, modo])
 
   const resumen = useMemo(() => {
     const vivos = clientes.filter((c) => !c.archived)
@@ -53,7 +68,7 @@ export default function AdminClients() {
   const cambiarEstatus = async (id: string, status: Estatus) => {
     const { error } = await supabase.from('profiles').update({ status }).eq('id', id)
     setMensaje(error ? { tipo: 'error', texto: 'No se pudo cambiar el estatus.' } : { tipo: 'exito', texto: 'Estatus actualizado.' })
-    cargar()
+    void cargar()
   }
 
   const guardarNota = async (id: string, texto: string) => {
@@ -78,7 +93,9 @@ export default function AdminClients() {
     setEnviando(false)
     if (error) return setMensaje({ tipo: 'error', texto: error })
     setMensaje({ tipo: 'exito', texto: 'Cliente creado. Le enviamos una invitación por correo.' })
-    setForm(vacio); cargar()
+    setForm(vacio)
+    if (modo === 'lista') void cargar()
+    onClienteCreado?.()
   }
 
   const confirmar = async () => {
@@ -88,7 +105,7 @@ export default function AdminClients() {
     const error = await gestionarCliente(tipo === 'archivar' ? 'archive' : tipo === 'restaurar' ? 'unarchive' : 'delete', cliente.id)
     const hecho = tipo === 'archivar' ? 'archivado' : tipo === 'restaurar' ? 'restaurado' : 'eliminado'
     setMensaje(error ? { tipo: 'error', texto: error } : { tipo: 'exito', texto: `Cliente ${hecho}.` })
-    cargar()
+    void cargar()
   }
 
   const exportar = () => descargarCSV('clientes.csv', [
@@ -110,11 +127,43 @@ export default function AdminClients() {
     eliminar: { titulo: 'Eliminar cliente definitivamente', texto: 'Se borrarán su usuario, sus documentos y archivos y su historial de descargas. No se puede deshacer. Si solo dejó de contratar, es mejor archivarlo.', boton: 'Eliminar definitivamente' },
   }[accion.tipo]
 
+  if (modo === 'crear') {
+    return (
+      <>
+        <h1 style={{ fontSize: '2.6rem', marginBottom: 12 }}>Nuevo cliente</h1>
+        {mensaje && <p className={mensaje.tipo === 'error' ? 'error' : 'exito'} role="status">{mensaje.texto}</p>}
+        <form className="tarjeta" onSubmit={(e) => void crear(e)}>
+          <h2 style={{ fontSize: '1.8rem' }}>Datos de registro</h2>
+          <p className="mu" style={{ marginTop: 4 }}>El cliente recibe un correo para crear su propia contraseña.</p>
+          <div className="grid2">
+            {campo('company_name', 'Nombre o razón social', 'text', true)}
+            {campo('email', 'Correo de acceso', 'email', true)}
+            {campo('rif', 'RIF')}
+            {campo('contact_name', 'Persona de contacto')}
+            {campo('whatsapp', 'WhatsApp o teléfono')}
+            <div className="campo">
+              <label htmlFor="c-status">Estatus inicial</label>
+              <select id="c-status" value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value as Estatus })}>
+                {(Object.keys(ESTATUS) as Estatus[]).map((k) => <option key={k} value={k}>{ESTATUS[k].label}</option>)}
+              </select>
+            </div>
+          </div>
+          <button className="btn" style={{ marginTop: 24 }} disabled={enviando}>{enviando ? 'Creando…' : 'Crear cliente'}</button>
+        </form>
+      </>
+    )
+  }
+
   return (
     <>
       <div className="fila" style={{ justifyContent: 'space-between', marginBottom: 16 }}>
         <h1 style={{ fontSize: '2.6rem' }}>Clientes</h1>
-        <button className="btn btn-sec" onClick={exportar} disabled={clientes.length === 0}>Exportar a Excel (CSV)</button>
+        <div className="fila">
+          {onIrNuevoCliente && (
+            <button type="button" className="btn" onClick={onIrNuevoCliente}>Nuevo cliente</button>
+          )}
+          <button type="button" className="btn btn-sec" onClick={exportar} disabled={clientes.length === 0}>Exportar a Excel (CSV)</button>
+        </div>
       </div>
 
       <div className="resumen">
@@ -130,17 +179,19 @@ export default function AdminClients() {
           <label htmlFor="buscar-c" className="sr">Buscar clientes</label>
           <input id="buscar-c" type="search" placeholder="Buscar por nombre, correo o RIF" value={busqueda} onChange={(e) => setBusqueda(e.target.value)} />
         </div>
-        <button className="btn btn-sec" aria-pressed={verArchivados} onClick={() => setVerArchivados(!verArchivados)}>
+        <button type="button" className="btn btn-sec" aria-pressed={verArchivados} onClick={() => setVerArchivados(!verArchivados)}>
           {verArchivados ? 'Ver clientes activos' : `Ver archivados (${resumen.archivados})`}
         </button>
       </div>
 
-      <div className="tarjeta" style={{ padding: '8px 16px', marginBottom: 32 }}>
+      <div className="tarjeta" style={{ padding: '8px 16px', marginBottom: 24 }}>
         <div className="tabla-wrap">
           <table>
             <thead><tr><th>Cliente</th><th>Correo</th><th>Estatus</th><th>Cambiar estatus</th><th>Notas internas</th><th>Acciones</th></tr></thead>
             <tbody>
-              {filtrados.length === 0 && <tr><td colSpan={6} className="mu">{clientes.length === 0 ? 'Aún no hay clientes. Crea el primero abajo o importa un Excel.' : 'No hay clientes que coincidan.'}</td></tr>}
+              {filtrados.length === 0 && (
+                <tr><td colSpan={6} className="mu">{clientes.length === 0 ? 'Aún no hay clientes. Usa la pestaña Nuevo cliente o importa un Excel.' : 'No hay clientes que coincidan.'}</td></tr>
+              )}
               {filtrados.map((c) => (
                 <tr key={c.id}>
                   <td>{c.company_name}<br /><span className="mu" style={{ fontSize: '.85rem' }}>{c.rif}</span></td>
@@ -148,21 +199,24 @@ export default function AdminClients() {
                   <td><StatusChip status={c.status} /></td>
                   <td>
                     <select aria-label={`Estatus de ${c.company_name}`} value={c.status} disabled={c.archived}
-                      onChange={(e) => cambiarEstatus(c.id, e.target.value as Estatus)}>
+                      onChange={(e) => void cambiarEstatus(c.id, e.target.value as Estatus)}>
                       {(Object.keys(ESTATUS) as Estatus[]).map((k) => <option key={k} value={k}>{ESTATUS[k].label}</option>)}
                     </select>
                   </td>
                   <td>
                     <input aria-label={`Notas de ${c.company_name}`} defaultValue={notas[c.id] ?? ''} placeholder="Solo visible para la oficina"
-                      onBlur={(e) => guardarNota(c.id, e.target.value)} style={{ minWidth: 200 }} />
+                      onBlur={(e) => void guardarNota(c.id, e.target.value)} style={{ minWidth: 200 }} />
                   </td>
                   <td>
                     <div className="fila">
-                      {!c.archived && <button className="btn btn-sec btn-chico" onClick={() => enviarEnlace(c)}>Enviar acceso</button>}
+                      {onVerArchivos && (
+                        <button type="button" className="btn btn-sec btn-chico" onClick={() => onVerArchivos(c.id)}>Ver archivos</button>
+                      )}
+                      {!c.archived && <button type="button" className="btn btn-sec btn-chico" onClick={() => void enviarEnlace(c)}>Enviar acceso</button>}
                       {c.archived
-                        ? <button className="btn btn-sec btn-chico" onClick={() => setAccion({ tipo: 'restaurar', cliente: c })}>Restaurar</button>
-                        : <button className="btn btn-sec btn-chico" onClick={() => setAccion({ tipo: 'archivar', cliente: c })}>Archivar</button>}
-                      <button className="btn btn-sec btn-chico" onClick={() => setAccion({ tipo: 'eliminar', cliente: c })}>Eliminar</button>
+                        ? <button type="button" className="btn btn-sec btn-chico" onClick={() => setAccion({ tipo: 'restaurar', cliente: c })}>Restaurar</button>
+                        : <button type="button" className="btn btn-sec btn-chico" onClick={() => setAccion({ tipo: 'archivar', cliente: c })}>Archivar</button>}
+                      <button type="button" className="btn btn-sec btn-chico" onClick={() => setAccion({ tipo: 'eliminar', cliente: c })}>Eliminar</button>
                     </div>
                   </td>
                 </tr>
@@ -172,30 +226,11 @@ export default function AdminClients() {
         </div>
       </div>
 
-      <form className="tarjeta" onSubmit={crear}>
-        <h2 style={{ fontSize: '1.9rem' }}>Nuevo cliente</h2>
-        <p className="mu" style={{ marginTop: 4 }}>El cliente recibe un correo para crear su propia contraseña.</p>
-        <div className="grid2">
-          {campo('company_name', 'Nombre o razón social', 'text', true)}
-          {campo('email', 'Correo de acceso', 'email', true)}
-          {campo('rif', 'RIF')}
-          {campo('contact_name', 'Persona de contacto')}
-          {campo('whatsapp', 'WhatsApp o teléfono')}
-          <div className="campo">
-            <label htmlFor="c-status">Estatus inicial</label>
-            <select id="c-status" value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value as Estatus })}>
-              {(Object.keys(ESTATUS) as Estatus[]).map((k) => <option key={k} value={k}>{ESTATUS[k].label}</option>)}
-            </select>
-          </div>
-        </div>
-        <button className="btn" style={{ marginTop: 24 }} disabled={enviando}>{enviando ? 'Creando…' : 'Crear cliente'}</button>
-      </form>
-
       <ConfirmDialog
         abierto={!!accion} titulo={textos?.titulo ?? ''} texto={textos?.texto ?? ''} botonTexto={textos?.boton ?? ''}
         peligro={accion?.tipo === 'eliminar'}
         palabraConfirmar={accion?.tipo === 'eliminar' ? accion.cliente.company_name ?? undefined : undefined}
-        onConfirmar={confirmar} onCancelar={() => setAccion(null)}
+        onConfirmar={() => void confirmar()} onCancelar={() => setAccion(null)}
       />
     </>
   )
