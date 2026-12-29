@@ -31,7 +31,7 @@ export default function AdminResources() {
       .select('id,kind,title,summary,body,file_path,file_name,published,published_at').order('created_at', { ascending: false })
     setLista((data as Recurso[]) ?? [])
   }, [])
-  useEffect(() => { cargar() }, [cargar])
+  useEffect(() => { void cargar() }, [cargar])
 
   const editar = (r: Recurso) => {
     setMensaje(null); setClaveArchivo((n) => n + 1)
@@ -71,20 +71,20 @@ export default function AdminResources() {
     if (anterior && anterior !== file_path) await supabase.storage.from('resources').remove([anterior])
     setGuardando(false)
     setMensaje({ tipo: 'exito', texto: f.published ? 'Recurso guardado y publicado.' : 'Recurso guardado como borrador.' })
-    setF(vacio); setClaveArchivo((n) => n + 1); cargar()
+    setF(vacio); setClaveArchivo((n) => n + 1); void cargar()
   }
 
   const alternar = async (r: Recurso) => {
     const { error } = await supabase.from('resources')
       .update({ published: !r.published, published_at: !r.published ? (r.published_at ?? new Date().toISOString()) : null }).eq('id', r.id)
-    setMensaje(error ? { tipo: 'error', texto: 'No se pudo cambiar.' } : null); cargar()
+    setMensaje(error ? { tipo: 'error', texto: 'No se pudo cambiar.' } : null); void cargar()
   }
 
   const eliminar = async (r: Recurso) => {
     if (!window.confirm(`¿Eliminar "${r.title}"? No se puede deshacer.`)) return
     if (r.file_path) await supabase.storage.from('resources').remove([r.file_path])
     const { error } = await supabase.from('resources').delete().eq('id', r.id)
-    setMensaje(error ? { tipo: 'error', texto: 'No se pudo eliminar.' } : { tipo: 'exito', texto: 'Recurso eliminado.' }); cargar()
+    setMensaje(error ? { tipo: 'error', texto: 'No se pudo eliminar.' } : { tipo: 'exito', texto: 'Recurso eliminado.' }); void cargar()
   }
 
   const avisoRecursos =
@@ -101,24 +101,32 @@ export default function AdminResources() {
       <div className="tarjeta" style={{ padding: '8px 16px', margin: '16px 0 32px' }}>
         <div className="tabla-wrap">
           <table>
-            <thead><tr><th>Título</th><th>Tipo</th><th>Archivo</th><th>Estado</th><th>Acciones</th></tr></thead>
+            <thead>
+              <tr>
+                <th style={{ position: 'static' }}>Título</th>
+                <th style={{ position: 'static' }}>Tipo</th>
+                <th style={{ position: 'static' }}>Archivo</th>
+                <th style={{ position: 'static' }}>Estado</th>
+                <th style={{ position: 'static' }}>Acciones</th>
+              </tr>
+            </thead>
             <tbody>
               {lista.length === 0 && <tr><td colSpan={5} className="mu">Aún no hay recursos. Crea el primero abajo.</td></tr>}
               {lista.map((r) => {
                 const meta = TIPOS_RECURSO[r.kind]
                 return (
                   <tr key={r.id}>
-                    <td>{r.title}</td>
-                    <td>
+                    <td style={{ overflowWrap: 'anywhere' }}>{r.title}</td>
+                    <td style={{ whiteSpace: 'nowrap' }}>
                       <span className={`chip ${meta?.clase ?? ''}`}>{meta?.label ?? r.kind}</span>
                     </td>
-                    <td className="mu">{r.file_name ?? '—'}</td>
-                    <td><span className={`chip ${r.published ? 'ok' : 'wa'}`}>{r.published ? 'Publicado' : 'Borrador'}</span></td>
-                    <td>
-                      <div className="fila">
-                        <button className="btn btn-sec btn-chico" onClick={() => editar(r)}>Editar</button>
-                        <button className="btn btn-sec btn-chico" onClick={() => alternar(r)}>{r.published ? 'Despublicar' : 'Publicar'}</button>
-                        <button className="btn btn-sec btn-chico" onClick={() => eliminar(r)}>Eliminar</button>
+                    <td className="mu" style={{ overflowWrap: 'anywhere' }}>{r.file_name ?? '—'}</td>
+                    <td style={{ whiteSpace: 'nowrap' }}><span className={`chip ${r.published ? 'ok' : 'wa'}`}>{r.published ? 'Publicado' : 'Borrador'}</span></td>
+                    <td style={{ whiteSpace: 'nowrap' }}>
+                      <div className="fila" style={{ flexWrap: 'nowrap' }}>
+                        <button type="button" className="btn btn-sec btn-chico" onClick={() => editar(r)}>Editar</button>
+                        <button type="button" className="btn btn-sec btn-chico" onClick={() => void alternar(r)}>{r.published ? 'Despublicar' : 'Publicar'}</button>
+                        <button type="button" className="btn btn-sec btn-chico" onClick={() => void eliminar(r)}>Eliminar</button>
                       </div>
                     </td>
                   </tr>
@@ -129,7 +137,7 @@ export default function AdminResources() {
         </div>
       </div>
 
-      <form className="tarjeta" onSubmit={guardar}>
+      <form className="tarjeta" onSubmit={(e) => void guardar(e)}>
         <h2 style={{ fontSize: '1.9rem' }}>{f.id ? 'Editar recurso' : 'Nuevo recurso'}</h2>
         <div className="grid2">
           <div className="campo"><label htmlFor="r-titulo">Título</label>
@@ -160,7 +168,7 @@ export default function AdminResources() {
           <span>Publicar (visible para clientes activos)</span>
         </label>
         <div className="fila" style={{ marginTop: 20 }}>
-          <button className="btn" disabled={guardando}>{guardando ? 'Guardando…' : 'Guardar recurso'}</button>
+          <button type="submit" className="btn" disabled={guardando}>{guardando ? 'Guardando…' : 'Guardar recurso'}</button>
           {f.id && <button type="button" className="btn btn-sec" onClick={() => { setF(vacio); setClaveArchivo((n) => n + 1) }}>Cancelar edición</button>}
         </div>
       </form>
