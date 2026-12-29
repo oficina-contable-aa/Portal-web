@@ -1,111 +1,90 @@
-// Función de servidor: entrega un enlace temporal de descarga SOLO si:
-//  1) la persona inició sesión,
-//  2) el documento es suyo (o es administradora),
-//  3) su estatus es "active" y su cuenta no está archivada.
-// Además registra la descarga en el historial.
-import { createClient } from 'jsr:@supabase/supabase-js@2'
+import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
-const ALLOWED_ORIGINS = new Set([
-  'https://oficina-contable-aa.github.io',
-  'http://localhost:5173',
-])
-
-function corsHeaders(origin: string | null) {
-  const allowOrigin = origin && ALLOWED_ORIGINS.has(origin)
-    ? origin
-    : 'https://oficina-contable-aa.github.io'
-  return {
-    'Access-Control-Allow-Origin': allowOrigin,
-    'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-    'Access-Control-Allow-Methods': 'POST, OPTIONS',
-    'Vary': 'Origin',
-  }
-}
-
-function aalDe(req: Request): string | null {
-  try {
-    const token = (req.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '')
-    const payload = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')))
-    return payload.aal ?? null
-  } catch {
-    return null
-  }
-}
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+};
 
 Deno.serve(async (req) => {
-  const headers = corsHeaders(req.headers.get('Origin'))
-  if (req.method === 'OPTIONS') return new Response('ok', { status: 200, headers })
-
-  const json = (body: unknown, status = 200) =>
-    new Response(JSON.stringify(body), { status, headers: { ...headers, 'Content-Type': 'application/json' } })
+  if (req.method === "OPTIONS") {
+    return new Response("ok", { headers: corsHeaders });
+  }
 
   try {
-    const url = Deno.env.get('SUPABASE_URL')!
-    const anon = Deno.env.get('SUPABASE_ANON_KEY')!
-    const service = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
+    const authHeader = req.headers.get("Authorization");
+    if (!authHeader) {
+      return Response.json({ error: "No autorizado" }, { status: 401, headers: corsHeaders });
+    }
 
-    const authHeader = req.headers.get('Authorization') ?? ''
-    const userClient = createClient(url, anon, {
+    const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
+    const anonKey = Deno.env.get("SUPABASE_ANON_KEY")!;
+    const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+
+    // Cliente con el JWT del usuario para identificar quién llama
+    const userClient = createClient(supabaseUrl, anonKey, {
       global: { headers: { Authorization: authHeader } },
-    })
-    const { data: { user }, error: authError } = await userClient.auth.getUser()
-    if (authError || !user) return json({ error: 'Debes iniciar sesión.' }, 401)
+    });
 
-    const body = await req.json().catch(() => ({}))
-    const documentId = body?.documentId ?? body?.document_id
-    if (!documentId) return json({ error: 'Falta el documento.' }, 400)
-
-    const admin = createClient(url, service)
-
-    const { data: perfil, error: perfilError } = await admin
-      .from('profiles')
-      .select('role,status,archived')
-      .eq('id', user.id)
-      .single()
-    if (perfilError || !perfil) return json({ error: 'Perfil no encontrado.' }, 403)
-
-    const { data: doc, error: docError } = await admin
-      .from('documents')
-      .select('id,client_id,file_path,file_name')
-      .eq('id', documentId)
-      .single()
-    if (docError || !doc) return json({ error: 'Documento no encontrado.' }, 404)
-
-    const esAdmin = perfil.role === 'admin'
-    if (esAdmin && Deno.env.get('REQUIRE_ADMIN_MFA') === 'true' && aalDe(req) !== 'aal2') {
-      return json({ error: 'Se requiere verificación en dos pasos.', code: 'mfa_required' }, 403)
-    }
-    if (!esAdmin && doc.client_id !== user.id) {
-      return json({ error: 'No tienes acceso a este documento.' }, 403)
+    const { data: userData, error: userErr } = await userClient.auth.getUser();
+    if (userErr || !userData.user) {
+      return Response.json({ error: "Sesión inválida" }, { status: 401, headers: corsHeaders });
     }
 
-    const estado = String(perfil.status ?? '').toLowerCase()
-    const activo = estado === 'active' || estado === 'activo'
-    if (!esAdmin && (!activo || perfil.archived)) {
-      return json({
-        error: 'Tu cuenta tiene un pago pendiente. Contacta a la oficina para reactivarla.',
-        code: 'blocked',
-      }, 403)
+    const body = await req.json().catch(() => ({}));
+    const resourceId = typeof body?.resourceId === "string" ? body.resourceId : null;
+    if (!resourceId) {
+      return Response.json({ error: "Falta resourceId" }, { status: 400, headers: corsHeaders });
     }
 
-    const { data: firmado, error: signError } = await admin.storage
-      .from('documents')
-      .createSignedUrl(doc.file_path, 60, { download: doc.file_name ?? true })
-    if (signError || !firmado?.signedUrl) {
-      return json({ error: 'No se pudo generar la descarga.' }, 500)
+    const adminClient = createClient(supabaseUrl, serviceRoleKey);
+
+    // Verificar estado del perfil
+    const { data: perfil, error: perfilErr } = await adminClient
+      .from("profiles")
+      .select("role, status, archived")
+      .eq("id", userData.user.id)
+      .single();
+
+    if (perfilErr || !perfil) {
+      return Response.json({ error: "Perfil no encontrado" }, { status: 403, headers: corsHeaders });
     }
+
+    const esAdmin = perfil.role === "admin";
+    const clienteActivo = perfil.status === "active" && !perfil.archived;
+    if (!esAdmin && !clienteActivo) {
+      return Response.json({ error: "Cuenta inactiva o suspendida" }, { status: 403, headers: corsHeaders });
+    }
+
+    // Buscar el recurso
+    let query = adminClient
+      .from("resources")
+      .select("id, file_path, file_name, published")
+      .eq("id", resourceId);
 
     if (!esAdmin) {
-      const { error: logError } = await admin
-        .from('download_logs')
-        .insert({ document_id: doc.id, client_id: user.id })
-      if (logError) console.error('download_logs insert error:', logError)
+      query = query.eq("published", true);
     }
 
-    return json({ url: firmado.signedUrl, signed_url: firmado.signedUrl })
-  } catch (e) {
-    console.error(e)
-    return json({ error: 'Error inesperado.' }, 500)
+    const { data: recurso, error: recErr } = await query.single();
+    if (recErr || !recurso || !recurso.file_path) {
+      return Response.json({ error: "Recurso o archivo no encontrado" }, { status: 404, headers: corsHeaders });
+    }
+
+    const { data: signed, error: signErr } = await adminClient.storage
+      .from("resources")
+      .createSignedUrl(recurso.file_path, 300);
+
+    if (signErr || !signed?.signedUrl) {
+      return Response.json({ error: "No se pudo firmar el archivo" }, { status: 500, headers: corsHeaders });
+    }
+
+    return Response.json(
+      { url: signed.signedUrl, fileName: recurso.file_name },
+      { headers: corsHeaders },
+    );
+  } catch (err) {
+    console.error(err);
+    return Response.json({ error: "Error interno" }, { status: 500, headers: corsHeaders });
   }
-})
- 
+});
