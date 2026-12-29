@@ -11,9 +11,18 @@ import ClientResources from './client/ClientResources'
 
 type Documento = { id: string; title: string; category: string; period_label: string | null; created_at: string }
 type Descarga = { id: string; downloaded_at: string; documents: { title: string } | null }
+type CargaCliente = {
+  id: string
+  title: string
+  file_name: string
+  category: string
+  period_label: string | null
+  created_at: string
+}
 type PestanaCliente = 'documentos' | 'subir' | 'cartelera'
 
 const MAX_ARCHIVOS_LOTE = 10
+const CATEGORIAS_SUBIDA = ['Soportes', 'Retenciones', 'Contabilidad', 'SENIAT', 'Otros'] as const
 
 const fecha = (iso: string) => new Date(iso).toLocaleString('es-VE', { dateStyle: 'short', timeStyle: 'short' })
 const fechaCorta = (iso: string) => new Date(iso).toLocaleDateString('es-VE', { dateStyle: 'medium' })
@@ -23,6 +32,9 @@ export default function ClientPortal() {
   const [pestana, setPestana] = useState<PestanaCliente>('documentos')
   const [docs, setDocs] = useState<Documento[]>([])
   const [historial, setHistorial] = useState<Descarga[]>([])
+  const [cargasRecientes, setCargasRecientes] = useState<CargaCliente[]>([])
+  const [totalDescargas, setTotalDescargas] = useState(0)
+  const [totalCargas, setTotalCargas] = useState(0)
   const [cargando, setCargando] = useState(true)
   const [mensaje, setMensaje] = useState('')
   const [avisoSubida, setAvisoSubida] = useState<{ tipo: 'error' | 'exito'; texto: string } | null>(null)
@@ -35,7 +47,7 @@ export default function ClientPortal() {
   // Estado del formulario de subida múltiple del cliente hacia la oficina
   const [archivos, setArchivos] = useState<File[]>([])
   const [tituloSubida, setTituloSubida] = useState('')
-  const [categoriaSubida, setCategoriaSubida] = useState('Soportes')
+  const [categoriaSubida, setCategoriaSubida] = useState<string>('Soportes')
   const [periodoSubida, setPeriodoSubida] = useState('')
   const [notaSubida, setNotaSubida] = useState('')
 
@@ -49,7 +61,7 @@ export default function ClientPortal() {
       setCargando(false)
       return
     }
-    const [d, h] = await Promise.all([
+    const [d, h, c, countDesc, countCarg] = await Promise.all([
       supabase.from('documents').select('id,title,category,period_label,created_at').order('created_at', { ascending: false }),
       supabase
         .from('download_logs')
@@ -57,9 +69,26 @@ export default function ClientPortal() {
         .eq('client_id', session.user.id)
         .order('downloaded_at', { ascending: false })
         .limit(5),
+      supabase
+        .from('client_uploads')
+        .select('id,title,file_name,category,period_label,created_at')
+        .eq('client_id', session.user.id)
+        .order('created_at', { ascending: false })
+        .limit(5),
+      supabase
+        .from('download_logs')
+        .select('id', { count: 'exact', head: true })
+        .eq('client_id', session.user.id),
+      supabase
+        .from('client_uploads')
+        .select('id', { count: 'exact', head: true })
+        .eq('client_id', session.user.id),
     ])
     setDocs((d.data as Documento[]) ?? [])
     setHistorial((h.data as unknown as Descarga[]) ?? [])
+    setCargasRecientes((c.data as CargaCliente[]) ?? [])
+    setTotalDescargas(countDesc.count ?? 0)
+    setTotalCargas(countCarg.count ?? 0)
     setCargando(false)
   }, [session])
 
@@ -76,6 +105,15 @@ export default function ClientPortal() {
       (categoria === 'Todas' || d.category === categoria) &&
       (!q || `${d.title} ${d.category} ${d.period_label ?? ''}`.toLowerCase().includes(q)))
   }, [docs, busqueda, categoria])
+
+  const primerDocumentoFecha = useMemo(() => {
+    if (docs.length === 0) return null
+    const minTs = Math.min(...docs.map((d) => new Date(d.created_at).getTime()))
+    return new Date(minTs).toISOString()
+  }, [docs])
+
+  const ultimaActualizacionFecha = docs[0]?.created_at ?? null
+  const ultimaCargaFecha = cargasRecientes[0]?.created_at ?? null
 
   const descargar = async (id: string) => {
     setMensaje(''); setOcupado(id)
@@ -205,6 +243,7 @@ export default function ClientPortal() {
     setTituloSubida('')
     setPeriodoSubida('')
     setNotaSubida('')
+    await cargar()
 
     if (mailError) {
       return setAvisoSubida({
@@ -314,25 +353,49 @@ export default function ClientPortal() {
               <h1 style={{ fontSize: '2.5rem', marginBottom: 12 }}>Mis documentos</h1>
 
               <div className="resumen">
-                <div className="tarjeta"><span className="mu">Documentos disponibles</span><strong>{cargando ? '…' : docs.length}</strong></div>
-                <div className="tarjeta"><span className="mu">Último documento</span><strong>{docs[0] ? fechaCorta(docs[0].created_at) : '—'}</strong></div>
-                <div className="tarjeta"><span className="mu">Estado de tu cuenta</span><StatusChip status={perfil.status} /></div>
+                <div className="tarjeta">
+                  <span className="mu">Documentos disponibles</span>
+                  <strong>{cargando ? '…' : docs.length}</strong>
+                  <small className="mu">
+                    {primerDocumentoFecha ? `Desde el ${fechaCorta(primerDocumentoFecha)}` : 'Sin documentos iniciales'}
+                  </small>
+                </div>
+                <div className="tarjeta">
+                  <span className="mu">Última actualización</span>
+                  <strong>{ultimaActualizacionFecha ? fechaCorta(ultimaActualizacionFecha) : '—'}</strong>
+                  <small className="mu">Descargas acumuladas: {cargando ? '…' : totalDescargas}</small>
+                </div>
+                <div className="tarjeta">
+                  <span className="mu">Estado de tu cuenta</span>
+                  <StatusChip status={perfil.status} />
+                  <small className="mu">Cargas acumuladas: {cargando ? '…' : totalCargas}</small>
+                </div>
               </div>
 
               {mensaje && <p className="error" role="alert">{mensaje}</p>}
 
               <div className="portal-grid">
                 <div>
-                  <div className="fila" style={{ marginBottom: 12 }}>
-                    <div style={{ flex: '1 1 240px' }}>
-                      <label htmlFor="buscar" className="sr">Buscar documentos</label>
-                      <input id="buscar" type="search" placeholder="Buscar por nombre, categoría o período"
-                        value={busqueda} onChange={(e) => setBusqueda(e.target.value)} />
-                    </div>
+                  <div style={{ display: 'grid', gap: 10, marginBottom: 12 }}>
+                    <label htmlFor="buscar" className="sr">Buscar documentos</label>
+                    <input
+                      id="buscar"
+                      type="search"
+                      placeholder="Buscar por nombre, categoría o período"
+                      value={busqueda}
+                      onChange={(e) => setBusqueda(e.target.value)}
+                    />
                     <div className="fila" role="group" aria-label="Filtrar por categoría">
                       {categorias.map((c) => (
-                        <button key={c} className={categoria === c ? 'btn btn-chico' : 'btn btn-sec btn-chico'}
-                          aria-pressed={categoria === c} onClick={() => setCategoria(c)}>{c}</button>
+                        <button
+                          key={c}
+                          type="button"
+                          className={categoria === c ? 'btn btn-chico' : 'btn btn-sec btn-chico'}
+                          aria-pressed={categoria === c}
+                          onClick={() => setCategoria(c)}
+                        >
+                          {c}
+                        </button>
                       ))}
                     </div>
                   </div>
@@ -381,65 +444,102 @@ export default function ClientPortal() {
           )}
 
           {pestana === 'subir' && (
-            <section className="tarjeta">
-              <h1 style={{ fontSize: '2.3rem' }}>Enviar archivos a la oficina</h1>
-              <p className="mu" style={{ marginTop: 6 }}>
-                Sube soportes o recaudos (máx. {maxMB} MB por archivo, hasta {MAX_ARCHIVOS_LOTE} por envío). Al enviar, se notificará por correo a la administración.
-              </p>
-              {avisoSubida && (
-                <p className={avisoSubida.tipo === 'error' ? 'error' : 'exito'} role="status" style={{ marginTop: 10 }}>
-                  {avisoSubida.texto}
-                </p>
-              )}
-              <form onSubmit={subirArchivosAOficina} style={{ marginTop: 14, display: 'grid', gap: 12 }}>
-                <input
-                  type="file"
-                  multiple
-                  disabled={!activo || subiendo}
-                  onChange={(e) => setArchivos(Array.from(e.target.files ?? []))}
-                />
-                {archivos.length > 0 && (
-                  <p className="mu" style={{ margin: 0 }}>
-                    Seleccionados ({archivos.length}): {archivos.map((f) => f.name).join(', ')}
+            <>
+              <h1 style={{ fontSize: '2.5rem', marginBottom: 12 }}>Enviar archivos a la oficina</h1>
+
+              <div className="resumen">
+                <div className="tarjeta">
+                  <span className="mu">Cargas acumuladas</span>
+                  <strong>{cargando ? '…' : totalCargas}</strong>
+                  <small className="mu">Límite: {maxMB} MB · hasta {MAX_ARCHIVOS_LOTE} por lote</small>
+                </div>
+                <div className="tarjeta">
+                  <span className="mu">Última actualización</span>
+                  <strong>{ultimaCargaFecha ? fechaCorta(ultimaCargaFecha) : '—'}</strong>
+                  <small className="mu">Último envío registrado</small>
+                </div>
+                <div className="tarjeta">
+                  <span className="mu">Descargas acumuladas</span>
+                  <strong>{cargando ? '…' : totalDescargas}</strong>
+                  <small className="mu">Estado: <StatusChip status={perfil.status} /></small>
+                </div>
+              </div>
+
+              <div className="portal-grid">
+                <section className="tarjeta">
+                  <h3>Nuevo envío por lote</h3>
+                  <p className="mu" style={{ marginTop: 4 }}>
+                    Sube soportes o recaudos (máx. {maxMB} MB por archivo, hasta {MAX_ARCHIVOS_LOTE} por envío). Al enviar, se notificará por correo a la administración.
                   </p>
-                )}
-                <div className="fila" style={{ flexWrap: 'wrap' }}>
-                  <input
-                    type="text"
-                    placeholder="Título o referencia del lote (opcional)"
-                    value={tituloSubida}
-                    disabled={!activo || subiendo}
-                    onChange={(e) => setTituloSubida(e.target.value)}
-                  />
-                  <input
-                    type="text"
-                    placeholder="Categoría (ej. Soportes, Retenciones)"
-                    value={categoriaSubida}
-                    disabled={!activo || subiendo}
-                    onChange={(e) => setCategoriaSubida(e.target.value)}
-                  />
-                  <input
-                    type="text"
-                    placeholder="Período (ej. Dic 2026)"
-                    value={periodoSubida}
-                    disabled={!activo || subiendo}
-                    onChange={(e) => setPeriodoSubida(e.target.value)}
-                  />
-                </div>
-                <input
-                  type="text"
-                  placeholder="Nota breve para la oficina (opcional)"
-                  value={notaSubida}
-                  disabled={!activo || subiendo}
-                  onChange={(e) => setNotaSubida(e.target.value)}
-                />
-                <div>
-                  <button className="btn" type="submit" disabled={!activo || subiendo || archivos.length === 0}>
-                    {subiendo ? 'Subiendo lote y notificando…' : `Enviar ${archivos.length > 1 ? `(${archivos.length}) ` : ''}a la oficina`}
-                  </button>
-                </div>
-              </form>
-            </section>
+                  {avisoSubida && (
+                    <p className={avisoSubida.tipo === 'error' ? 'error' : 'exito'} role="status" style={{ marginTop: 10 }}>
+                      {avisoSubida.texto}
+                    </p>
+                  )}
+                  <form onSubmit={subirArchivosAOficina} style={{ marginTop: 14, display: 'grid', gap: 12 }}>
+                    <input
+                      type="file"
+                      multiple
+                      disabled={!activo || subiendo}
+                      onChange={(e) => setArchivos(Array.from(e.target.files ?? []))}
+                    />
+                    {archivos.length > 0 && (
+                      <p className="mu" style={{ margin: 0 }}>
+                        Seleccionados ({archivos.length}): {archivos.map((f) => f.name).join(', ')}
+                      </p>
+                    )}
+                    <div className="fila" style={{ flexWrap: 'wrap' }}>
+                      <input
+                        type="text"
+                        placeholder="Título o referencia del lote (opcional)"
+                        value={tituloSubida}
+                        disabled={!activo || subiendo}
+                        onChange={(e) => setTituloSubida(e.target.value)}
+                      />
+                      <select
+                        aria-label="Categoría"
+                        value={categoriaSubida}
+                        disabled={!activo || subiendo}
+                        onChange={(e) => setCategoriaSubida(e.target.value)}
+                      >
+                        {CATEGORIAS_SUBIDA.map((cat) => (
+                          <option key={cat} value={cat}>{cat}</option>
+                        ))}
+                      </select>
+                      <input
+                        type="text"
+                        placeholder="Período (ej. Dic 2026)"
+                        value={periodoSubida}
+                        disabled={!activo || subiendo}
+                        onChange={(e) => setPeriodoSubida(e.target.value)}
+                      />
+                    </div>
+                    <input
+                      type="text"
+                      placeholder="Nota breve para la oficina (opcional)"
+                      value={notaSubida}
+                      disabled={!activo || subiendo}
+                      onChange={(e) => setNotaSubida(e.target.value)}
+                    />
+                    <div>
+                      <button className="btn" type="submit" disabled={!activo || subiendo || archivos.length === 0}>
+                        {subiendo ? 'Subiendo lote y notificando…' : `Enviar ${archivos.length > 1 ? `(${archivos.length}) ` : ''}a la oficina`}
+                      </button>
+                    </div>
+                  </form>
+                </section>
+
+                <aside className="tarjeta">
+                  <h3>Cargas recientes</h3>
+                  {cargasRecientes.length === 0 && <p className="mu" style={{ marginTop: 8 }}>Todavía no has enviado archivos.</p>}
+                  {cargasRecientes.map((c) => (
+                    <p className="mu" key={c.id} style={{ marginTop: 12 }}>
+                      {c.title || c.file_name} · <span className="mu">{c.category}</span><br />{fecha(c.created_at)}
+                    </p>
+                  ))}
+                </aside>
+              </div>
+            </>
           )}
 
           {pestana === 'cartelera' && mostrarCartelera && <ClientResources perfil={perfil} />}
