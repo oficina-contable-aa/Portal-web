@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { CONFIG, TIPOS_RECURSO, type TipoRecurso } from '../../config'
 import type { Perfil } from '../../lib/auth'
 import { mensajeDeFuncion, supabase } from '../../lib/supabase'
@@ -14,6 +14,7 @@ type Recurso = {
   published_at: string | null
 }
 
+const MAX_MINIATURAS_AUTO = 6
 const IMAGEN_EXT = /\.(png|jpe?g|webp|gif|avif)$/i
 
 const fechaCorta = (iso: string | null) =>
@@ -36,6 +37,7 @@ export default function ClientResources({ perfil }: { perfil: Perfil }) {
   const [abiertos, setAbiertos] = useState<Record<string, boolean>>({})
   const [urlsFirmadas, setUrlsFirmadas] = useState<Record<string, string>>({})
   const [cargandoThumbId, setCargandoThumbId] = useState<string | null>(null)
+  const intentadosAutoRef = useRef<Set<string>>(new Set())
 
   const activo = perfil?.status === 'active' && !perfil?.archived
 
@@ -73,6 +75,46 @@ export default function ClientResources({ perfil }: { perfil: Perfil }) {
     setUrlsFirmadas((prev) => ({ ...prev, [id]: url }))
     return url
   }, [urlsFirmadas])
+
+  // Precarga automática solo para los primeros 6 elementos visibles con imagen
+  useEffect(() => {
+    if (!activo || cargando) return
+    const candidatos = visibles
+      .slice(0, MAX_MINIATURAS_AUTO)
+      .filter(
+        (r) =>
+          r.file_path &&
+          r.file_name &&
+          IMAGEN_EXT.test(r.file_name) &&
+          !urlsFirmadas[r.id] &&
+          !intentadosAutoRef.current.has(r.id),
+      )
+
+    if (candidatos.length === 0) return
+
+    let cancelado = false
+    for (const r of candidatos) intentadosAutoRef.current.add(r.id)
+
+    void Promise.all(
+      candidatos.map(async (r) => {
+        const url = await obtenerUrlFirmada(r.id)
+        return url ? ([r.id, url] as const) : null
+      }),
+    ).then((resultados) => {
+      if (cancelado) return
+      const nuevas: Record<string, string> = {}
+      for (const par of resultados) {
+        if (par) nuevas[par[0]] = par[1]
+      }
+      if (Object.keys(nuevas).length > 0) {
+        setUrlsFirmadas((prev) => ({ ...prev, ...nuevas }))
+      }
+    })
+
+    return () => {
+      cancelado = true
+    }
+  }, [activo, cargando, visibles, urlsFirmadas, obtenerUrlFirmada])
 
   const cargarMiniatura = useCallback(
     async (recurso: Recurso) => {
