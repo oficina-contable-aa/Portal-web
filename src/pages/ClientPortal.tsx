@@ -57,7 +57,8 @@ export default function ClientPortal() {
   const maxMB = cfg.maxMB ?? 15
 
   const cargar = useCallback(async () => {
-    if (!session?.user?.id) {
+    const userId = session?.user?.id
+    if (!userId) {
       setCargando(false)
       return
     }
@@ -66,23 +67,17 @@ export default function ClientPortal() {
       supabase
         .from('download_logs')
         .select('id,downloaded_at,documents(title)')
-        .eq('client_id', session.user.id)
+        .eq('client_id', userId)
         .order('downloaded_at', { ascending: false })
         .limit(5),
       supabase
         .from('client_uploads')
         .select('id,title,file_name,category,period_label,created_at')
-        .eq('client_id', session.user.id)
+        .eq('client_id', userId)
         .order('created_at', { ascending: false })
         .limit(5),
-      supabase
-        .from('download_logs')
-        .select('id', { count: 'exact', head: true })
-        .eq('client_id', session.user.id),
-      supabase
-        .from('client_uploads')
-        .select('id', { count: 'exact', head: true })
-        .eq('client_id', session.user.id),
+      supabase.from('download_logs').select('id', { count: 'exact', head: true }).eq('client_id', userId),
+      supabase.from('client_uploads').select('id', { count: 'exact', head: true }).eq('client_id', userId),
     ])
     setDocs((d.data as Documento[]) ?? [])
     setHistorial((h.data as unknown as Descarga[]) ?? [])
@@ -90,9 +85,11 @@ export default function ClientPortal() {
     setTotalDescargas(countDesc.count ?? 0)
     setTotalCargas(countCarg.count ?? 0)
     setCargando(false)
-  }, [session])
+  }, [session?.user?.id])
 
-  useEffect(() => { cargar() }, [cargar])
+  useEffect(() => {
+    void cargar()
+  }, [cargar])
 
   useEffect(() => {
     if (pestana === 'cartelera' && !mostrarCartelera) setPestana('documentos')
@@ -101,9 +98,11 @@ export default function ClientPortal() {
   const categorias = useMemo(() => ['Todas', ...Array.from(new Set(docs.map((d) => d.category)))], [docs])
   const visibles = useMemo(() => {
     const q = busqueda.trim().toLowerCase()
-    return docs.filter((d) =>
-      (categoria === 'Todas' || d.category === categoria) &&
-      (!q || `${d.title} ${d.category} ${d.period_label ?? ''}`.toLowerCase().includes(q)))
+    return docs.filter(
+      (d) =>
+        (categoria === 'Todas' || d.category === categoria) &&
+        (!q || `${d.title} ${d.category} ${d.period_label ?? ''}`.toLowerCase().includes(q)),
+    )
   }, [docs, busqueda, categoria])
 
   const primerDocumentoFecha = useMemo(() => {
@@ -116,7 +115,8 @@ export default function ClientPortal() {
   const ultimaCargaFecha = cargasRecientes[0]?.created_at ?? null
 
   const descargar = async (id: string) => {
-    setMensaje(''); setOcupado(id)
+    setMensaje('')
+    setOcupado(id)
     const { data, error } = await supabase.functions.invoke('download-document', { body: { documentId: id } })
     setOcupado(null)
 
@@ -126,7 +126,9 @@ export default function ClientPortal() {
     }
 
     window.location.assign(signedUrl)
-    setTimeout(cargar, 1500)
+    window.setTimeout(() => {
+      void cargar()
+    }, 1500)
   }
 
   const subirArchivosAOficina = async (e: FormEvent) => {
@@ -270,7 +272,10 @@ export default function ClientPortal() {
     return (
       <div className="portal-page">
         <div className="barra-wrap">
-          <header className="contenedor barra"><Logo /><button className="btn btn-sec" onClick={salir}>Salir</button></header>
+          <header className="contenedor barra">
+            <Logo />
+            <button className="btn btn-sec" onClick={salir}>Salir</button>
+          </header>
         </div>
         <main className="contenedor">
           <div className="tarjeta formulario">
@@ -279,7 +284,12 @@ export default function ClientPortal() {
               Lee nuestro <Link to="/privacidad" target="_blank">aviso de privacidad</Link> para saber cómo cuidamos tu información.
             </p>
             <label style={{ display: 'flex', gap: 10, alignItems: 'center', margin: '16px 0' }}>
-              <input type="checkbox" style={{ width: 22, minHeight: 22 }} checked={acepto} onChange={(e) => setAcepto(e.target.checked)} />
+              <input
+                type="checkbox"
+                style={{ width: 22, minHeight: 22 }}
+                checked={acepto}
+                onChange={(e) => setAcepto(e.target.checked)}
+              />
               He leído el aviso de privacidad
             </label>
             <button className="btn" disabled={!acepto} onClick={aceptarPrivacidad}>Continuar</button>
@@ -367,7 +377,7 @@ export default function ClientPortal() {
                 </div>
                 <div className="tarjeta">
                   <span className="mu">Estado de tu cuenta</span>
-                  <StatusChip status={perfil.status} />
+                  <div style={{ margin: '4px 0' }}><StatusChip status={perfil.status} /></div>
                   <small className="mu">Cargas acumuladas: {cargando ? '…' : totalCargas}</small>
                 </div>
               </div>
@@ -375,7 +385,7 @@ export default function ClientPortal() {
               {mensaje && <p className="error" role="alert">{mensaje}</p>}
 
               <div className="portal-grid">
-                <div>
+                <div style={{ minWidth: 0 }}>
                   <div style={{ display: 'grid', gap: 10, marginBottom: 12 }}>
                     <label htmlFor="buscar" className="sr">Buscar documentos</label>
                     <input
@@ -403,7 +413,14 @@ export default function ClientPortal() {
                   <div className="tarjeta" style={{ padding: '8px 16px' }}>
                     <div className="tabla-wrap">
                       <table>
-                        <thead><tr><th>Documento</th><th>Categoría</th><th>Período</th><th><span className="sr">Acción</span></th></tr></thead>
+                        <thead>
+                          <tr>
+                            <th>Documento</th>
+                            <th>Categoría</th>
+                            <th>Período</th>
+                            <th><span className="sr">Acción</span></th>
+                          </tr>
+                        </thead>
                         <tbody>
                           {cargando && <tr><td colSpan={4} className="mu">Cargando documentos…</td></tr>}
                           {!cargando && docs.length === 0 && (
@@ -414,11 +431,16 @@ export default function ClientPortal() {
                           )}
                           {visibles.map((d) => (
                             <tr key={d.id}>
-                              <td>{d.title}</td>
+                              <td style={{ overflowWrap: 'anywhere' }}>{d.title}</td>
                               <td className="mu">{d.category}</td>
                               <td className="mu">{d.period_label ?? '—'}</td>
                               <td>
-                                <button className="btn btn-chico" disabled={!activo || ocupado === d.id} onClick={() => descargar(d.id)}>
+                                <button
+                                  type="button"
+                                  className="btn btn-chico"
+                                  disabled={!activo || ocupado === d.id}
+                                  onClick={() => void descargar(d.id)}
+                                >
                                   {ocupado === d.id ? 'Preparando…' : 'Descargar'}
                                 </button>
                               </td>
@@ -430,11 +452,11 @@ export default function ClientPortal() {
                   </div>
                 </div>
 
-                <aside className="tarjeta">
+                <aside className="tarjeta" style={{ minWidth: 0 }}>
                   <h3>Descargas recientes</h3>
                   {historial.length === 0 && <p className="mu" style={{ marginTop: 8 }}>Todavía no has descargado documentos.</p>}
                   {historial.map((h) => (
-                    <p className="mu" key={h.id} style={{ marginTop: 12 }}>
+                    <p className="mu" key={h.id} style={{ marginTop: 12, overflowWrap: 'anywhere' }}>
                       {h.documents?.title ?? 'Documento eliminado'}<br />{fecha(h.downloaded_at)}
                     </p>
                   ))}
@@ -461,12 +483,12 @@ export default function ClientPortal() {
                 <div className="tarjeta">
                   <span className="mu">Descargas acumuladas</span>
                   <strong>{cargando ? '…' : totalDescargas}</strong>
-                  <small className="mu">Estado: <StatusChip status={perfil.status} /></small>
+                  <div style={{ marginTop: 4 }}><StatusChip status={perfil.status} /></div>
                 </div>
               </div>
 
               <div className="portal-grid">
-                <section className="tarjeta">
+                <section className="tarjeta" style={{ minWidth: 0 }}>
                   <h3>Nuevo envío por lote</h3>
                   <p className="mu" style={{ marginTop: 4 }}>
                     Sube soportes o recaudos (máx. {maxMB} MB por archivo, hasta {MAX_ARCHIVOS_LOTE} por envío). Al enviar, se notificará por correo a la administración.
@@ -476,7 +498,7 @@ export default function ClientPortal() {
                       {avisoSubida.texto}
                     </p>
                   )}
-                  <form onSubmit={subirArchivosAOficina} style={{ marginTop: 14, display: 'grid', gap: 12 }}>
+                  <form onSubmit={(e) => void subirArchivosAOficina(e)} style={{ marginTop: 14, display: 'grid', gap: 12 }}>
                     <input
                       type="file"
                       multiple
@@ -484,11 +506,11 @@ export default function ClientPortal() {
                       onChange={(e) => setArchivos(Array.from(e.target.files ?? []))}
                     />
                     {archivos.length > 0 && (
-                      <p className="mu" style={{ margin: 0 }}>
+                      <p className="mu" style={{ margin: 0, overflowWrap: 'anywhere' }}>
                         Seleccionados ({archivos.length}): {archivos.map((f) => f.name).join(', ')}
                       </p>
                     )}
-                    <div className="fila" style={{ flexWrap: 'wrap' }}>
+                    <div className="grid2">
                       <input
                         type="text"
                         placeholder="Título o referencia del lote (opcional)"
@@ -529,11 +551,11 @@ export default function ClientPortal() {
                   </form>
                 </section>
 
-                <aside className="tarjeta">
+                <aside className="tarjeta" style={{ minWidth: 0 }}>
                   <h3>Cargas recientes</h3>
                   {cargasRecientes.length === 0 && <p className="mu" style={{ marginTop: 8 }}>Todavía no has enviado archivos.</p>}
                   {cargasRecientes.map((c) => (
-                    <p className="mu" key={c.id} style={{ marginTop: 12 }}>
+                    <p className="mu" key={c.id} style={{ marginTop: 12, overflowWrap: 'anywhere' }}>
                       {c.title || c.file_name} · <span className="mu">{c.category}</span><br />{fecha(c.created_at)}
                     </p>
                   ))}
