@@ -28,21 +28,6 @@ type Recurso = {
 type ClaseArchivo = 'imagen' | 'pdf' | 'otro'
 type EstadoMiniatura = { estado: 'cargando' | 'listo' | 'error'; src?: string; error?: string }
 type ResultadoUrl = { url?: string; error?: string; sesion?: boolean }
-type ModuloPdfJs = {
-  GlobalWorkerOptions: { workerSrc: string }
-  getDocument: (src: { data: Uint8Array }) => {
-    promise: Promise<{
-      getPage: (n: number) => Promise<{
-        getViewport: (opts: { scale: number }) => { width: number; height: number }
-        render: (opts: {
-          canvasContext: CanvasRenderingContext2D
-          viewport: { width: number; height: number }
-        }) => { promise: Promise<void> }
-      }>
-      destroy: () => void
-    }>
-  }
-}
 
 const MAX_MINIATURAS_AUTO = 6
 const IMAGEN_EXT = /\.(png|jpe?g|webp|gif|avif)$/i
@@ -109,25 +94,8 @@ const extraerUrl = (data: unknown): string | null => {
 }
 
 const estadoHttp = (error: unknown): number | null => {
-  if (!error || typeof error !== 'object') return null
-  const errObj = error as { status?: unknown; context?: { status?: unknown } }
-  if (typeof errObj.context?.status === 'number') return errObj.context.status
-  if (typeof errObj.status === 'number') return errObj.status
-  return null
-}
-
-let moduloPdfPromesa: Promise<ModuloPdfJs> | null = null
-
-function cargarPdfJs(): Promise<ModuloPdfJs> {
-  if (!moduloPdfPromesa) {
-    const especificador: string = PDFJS_URL
-    moduloPdfPromesa = import(/* @vite-ignore */ especificador).then((mod) => {
-      const pdfjs = mod as unknown as ModuloPdfJs
-      pdfjs.GlobalWorkerOptions.workerSrc = PDFJS_WORKER_URL
-      return pdfjs
-    })
-  }
-  return moduloPdfPromesa
+  const ctx = (error as { context?: { status?: number } } | null)?.context
+  return typeof ctx?.status === 'number' ? ctx.status : null
 }
 
 // Dibuja la primera página de un PDF y devuelve una imagen (data URL)
@@ -139,7 +107,9 @@ async function miniaturaDePdf(url: string): Promise<string> {
   const bytes = new Uint8Array(await res.arrayBuffer())
   if (bytes.length > PDF_MAX_MB * 1024 * 1024) throw new Error('PDF muy pesado para mostrar una vista previa.')
 
-  const pdfjs = await cargarPdfJs()
+  const especificador: string = PDFJS_URL
+  const pdfjs = await import(/* @vite-ignore */ especificador)
+  pdfjs.GlobalWorkerOptions.workerSrc = PDFJS_WORKER_URL
   const doc = await pdfjs.getDocument({ data: bytes }).promise
   try {
     const pagina = await doc.getPage(1)
@@ -179,41 +149,26 @@ export default function ClientResources({ perfil }: { perfil: Perfil }) {
   const [miniaturas, setMiniaturas] = useState<Record<string, EstadoMiniatura>>({})
   const [visor, setVisor] = useState<{ titulo: string; src: string } | null>(null)
 
-  const desmontadoRef = useRef(false)
-  const generacionRef = useRef(0)
   const iniciadosRef = useRef<Set<string>>(new Set()) // miniaturas ya intentadas (evita repetir)
-  const cacheUrlRef = useRef>(new Map())
-  const enVueloRef = useRef>>(new Map())
+  const cacheUrlRef = useRef<Map<string, { url: string; ts: number }>>(new Map())
+  const enVueloRef = useRef<Map<string, Promise<ResultadoUrl>>>(new Map())
   const colaPdfRef = useRef<Promise<void>>(Promise.resolve())
   const visorRef = useRef<HTMLDialogElement>(null)
 
   const activo = perfil?.status === 'active' && !perfil?.archived
 
-  useEffect(() => {
-    desmontadoRef.current = false
-    return () => {
-      desmontadoRef.current = true
-    }
-  }, [])
-
   // ---- Carga de recursos publicados ----
   useEffect(() => {
     let cancelado = false
-    setCargando(true)
-    setMensaje('')
     supabase
       .from('resources')
       .select('id,kind,title,summary,body,file_name,file_path,published_at')
       .eq('published', true)
       .order('published_at', { ascending: false })
       .then(({ data, error }) => {
-        if (cancelado || desmontadoRef.current) return
-        if (error) {
-          setMensaje('No se pudo cargar la cartelera. Intenta de nuevo en un momento.')
-          setRecursos([])
-        } else {
-          setRecursos((data as Recurso[]) ?? [])
-        }
+        if (cancelado) return
+        if (error) setMensaje('No se pudo cargar la cartelera. Intenta de nuevo en un momento.')
+        setRecursos((data as Recurso[]) ?? [])
         setCargando(false)
       })
     return () => {
@@ -233,17 +188,10 @@ export default function ClientResources({ perfil }: { perfil: Perfil }) {
   const visiblesRef = useRef<Recurso[]>(visibles)
   visiblesRef.current = visibles
 
-  // Invalida generación de precarga al cambiar filtro o búsqueda
-  useEffect(() => {
-    generacionRef.current += 1
-  }, [busqueda, tipo])
-
   // ---- URL firmada (defensiva: reutiliza, evita duplicados, reintenta una vez si la sesión venció) ----
   const pedirUrl = useCallback((id: string, { fresca = false } = {}): Promise<ResultadoUrl> => {
     const guardada = cacheUrlRef.current.get(id)
-    if (!fresca && guardada && Date.now() - guardada.ts < VIGENCIA_URL_MS) {
-      return Promise.resolve({ url: guardada.url })
-    }
+    if (!fresca && guardada && Date.now() - guardada.ts < VIGENCIA_URL_MS) return Promise.resolve({ url: guardada.url })
     const previa = enVueloRef.current.get(id)
     if (previa) return previa
 
@@ -263,9 +211,7 @@ export default function ClientResources({ perfil }: { perfil: Perfil }) {
           }
           return { error: MSG_SESION, sesion: true }
         }
-        const texto = error
-          ? await mensajeDeFuncion(error, 'No se pudo obtener el archivo.')
-          : 'El servidor no devolvió el archivo.'
+        const texto = error ? await mensajeDeFuncion(error, 'No se pudo obtener el archivo.') : 'El servidor no devolvió el archivo.'
         return { error: texto }
       }
       return { error: MSG_SESION, sesion: true }
@@ -278,47 +224,36 @@ export default function ClientResources({ perfil }: { perfil: Perfil }) {
   }, [])
 
   // ---- Miniaturas ----
-  const ponerMiniatura = useCallback((id: string, m: EstadoMiniatura, gen?: number) => {
-    if (desmontadoRef.current) return
-    if (typeof gen === 'number' && gen !== generacionRef.current) return
+  const ponerMiniatura = useCallback((id: string, m: EstadoMiniatura) => {
     setMiniaturas((prev) => ({ ...prev, [id]: m }))
   }, [])
 
   const cargarMiniatura = useCallback(
-    async (r: Recurso, opts: { fresca?: boolean; gen?: number } = {}) => {
+    async (r: Recurso) => {
       const clase = claseDeArchivo(r.file_name)
       if (!r.file_path || clase === 'otro') return
       if (clase === 'pdf' && !VISTA_PREVIA_PDF) return
-
-      const gen = opts.gen ?? generacionRef.current
       iniciadosRef.current.add(r.id)
-      ponerMiniatura(r.id, { estado: 'cargando' }, gen)
+      ponerMiniatura(r.id, { estado: 'cargando' })
 
-      const res = await pedirUrl(r.id, { fresca: opts.fresca })
-      if (desmontadoRef.current) return
-
+      const res = await pedirUrl(r.id)
       if (!res.url) {
         if (res.sesion) setSesionVencida(true)
-        ponerMiniatura(r.id, { estado: 'error', error: res.error ?? 'No se pudo cargar la vista previa.' }, gen)
+        ponerMiniatura(r.id, { estado: 'error', error: res.error ?? 'No se pudo cargar la vista previa.' })
         return
       }
       if (clase === 'imagen') {
-        ponerMiniatura(r.id, { estado: 'listo', src: res.url }, gen)
+        ponerMiniatura(r.id, { estado: 'listo', src: res.url })
         return
       }
       // PDF: se dibuja de a uno para no saturar el navegador
       const url = res.url
       colaPdfRef.current = colaPdfRef.current.then(async () => {
-        if (desmontadoRef.current || gen !== generacionRef.current) return
         try {
           const src = await miniaturaDePdf(url)
-          ponerMiniatura(r.id, { estado: 'listo', src }, gen)
+          ponerMiniatura(r.id, { estado: 'listo', src })
         } catch (e) {
-          ponerMiniatura(
-            r.id,
-            { estado: 'error', error: e instanceof Error ? e.message : 'No se pudo generar la vista previa.' },
-            gen,
-          )
+          ponerMiniatura(r.id, { estado: 'error', error: e instanceof Error ? e.message : 'No se pudo generar la vista previa.' })
         }
       })
     },
@@ -326,6 +261,7 @@ export default function ClientResources({ perfil }: { perfil: Perfil }) {
   )
 
   // Precarga automática: solo los primeros 6 visibles que tengan imagen o PDF.
+  // La clave (ids separados por "|") cambia solo cuando cambia la lista, así no hay bucles.
   const idsAuto = useMemo(() => {
     if (!activo || cargando || sesionVencida) return ''
     return visibles
@@ -340,17 +276,16 @@ export default function ClientResources({ perfil }: { perfil: Perfil }) {
 
   useEffect(() => {
     if (!idsAuto) return
-    const gen = generacionRef.current
     for (const id of idsAuto.split('|')) {
       if (iniciadosRef.current.has(id)) continue
       const r = visiblesRef.current.find((x) => x.id === id)
-      if (r) void cargarMiniatura(r, { gen })
+      if (r) void cargarMiniatura(r)
     }
   }, [idsAuto, cargarMiniatura])
 
   const reintentar = (r: Recurso) => {
     cacheUrlRef.current.delete(r.id)
-    void cargarMiniatura(r, { fresca: true, gen: generacionRef.current })
+    void cargarMiniatura(r)
   }
 
   // ---- Acciones ----
@@ -359,7 +294,6 @@ export default function ClientResources({ perfil }: { perfil: Perfil }) {
     setOcupadoId(id)
     const res = await pedirUrl(id, { fresca: true }) // el enlace dura 60 s: siempre uno nuevo
     setOcupadoId(null)
-    if (desmontadoRef.current) return
     if (!res.url) {
       if (res.sesion) setSesionVencida(true)
       setMensaje(res.error ?? 'No se pudo descargar el archivo.')
@@ -367,7 +301,6 @@ export default function ClientResources({ perfil }: { perfil: Perfil }) {
     }
     const a = document.createElement('a')
     a.href = res.url
-    a.target = '_blank'
     a.rel = 'noopener noreferrer'
     a.click()
   }
@@ -377,7 +310,6 @@ export default function ClientResources({ perfil }: { perfil: Perfil }) {
     setOcupadoId(r.id)
     const res = await pedirUrl(r.id, { fresca: true })
     setOcupadoId(null)
-    if (desmontadoRef.current) return
     if (!res.url) {
       if (res.sesion) setSesionVencida(true)
       setMensaje(res.error ?? 'No se pudo abrir la imagen.')
