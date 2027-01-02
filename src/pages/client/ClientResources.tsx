@@ -3,17 +3,6 @@ import { CONFIG, TIPOS_RECURSO, type TipoRecurso } from '../../config'
 import type { Perfil } from '../../lib/auth'
 import { mensajeDeFuncion, supabase } from '../../lib/supabase'
 
-// ---------------------------------------------------------------------------
-// Cartelera informativa del cliente, con miniaturas reales de imágenes y de PDF.
-//
-// - Imágenes: se muestran con la URL firmada que entrega la función "download-resource".
-// - PDF: se dibuja la primera página en un <canvas> con PDF.js. La librería se carga solo
-//   cuando hace falta y desde un CDN con versión fija (NO se instala nada con npm).
-//   Para apagar esta función, pon VISTA_PREVIA_PDF = false: los PDF mostrarán la tarjeta limpia.
-//   (El enlace firmado fuerza "descarga", por eso no se puede usar <iframe> ni <object>.)
-// - Word, Excel y otros formatos: tarjeta con ícono, extensión y nombre.
-// ---------------------------------------------------------------------------
-
 type Recurso = {
   id: string
   kind: TipoRecurso
@@ -34,13 +23,13 @@ const IMAGEN_EXT = /\.(png|jpe?g|webp|gif|avif)$/i
 const PDF_EXT = /\.pdf$/i
 
 const VISTA_PREVIA_PDF = true
-const PDFJS_VERSION = '4.10.38' // versión fija: si la cambias, pruébala antes de publicar
+const PDFJS_VERSION = '4.10.38'
 const PDFJS_URL = `https://cdn.jsdelivr.net/npm/pdfjs-dist@${PDFJS_VERSION}/build/pdf.min.mjs`
 const PDFJS_WORKER_URL = `https://cdn.jsdelivr.net/npm/pdfjs-dist@${PDFJS_VERSION}/build/pdf.worker.min.mjs`
-const PDF_MAX_MB = 15 // no se dibuja la miniatura de PDF más pesados (solo se ofrece descargar)
-const ANCHO_MINIATURA_PDF = 640 // píxeles
+const PDF_MAX_MB = 15
+const ANCHO_MINIATURA_PDF = 640
 
-const VIGENCIA_URL_MS = 40_000 // el enlace firmado dura 60 s: se reutiliza máximo 40 s
+const VIGENCIA_URL_MS = 40_000
 const MSG_SESION = 'Tu sesión venció. Inicia sesión de nuevo para ver los archivos.'
 
 const fechaCorta = (iso: string | null) =>
@@ -59,7 +48,6 @@ const claseDeArchivo = (nombre: string | null): ClaseArchivo => {
   return 'otro'
 }
 
-// Familia legible para el fallback (Word, Excel, etc.)
 const familiaArchivo = (nombre: string | null) => {
   const ext = extensionArchivo(nombre).toLowerCase()
   if (['doc', 'docx', 'odt', 'rtf'].includes(ext)) return 'Documento de Word'
@@ -71,7 +59,6 @@ const familiaArchivo = (nombre: string | null) => {
   return 'Archivo adjunto'
 }
 
-// Compatible con TIPOS_RECURSO como texto ("Artículo") o como objeto ({ label, clase })
 const datosTipo = (kind: string): { label: string; clase: string } => {
   const m = (TIPOS_RECURSO as Record<string, unknown>)[kind]
   if (typeof m === 'string') return { label: m, clase: 'in' }
@@ -82,7 +69,6 @@ const datosTipo = (kind: string): { label: string; clase: string } => {
   return { label: kind, clase: 'in' }
 }
 
-// Lee la URL firmada sin suponer el nombre exacto del campo
 const extraerUrl = (data: unknown): string | null => {
   const raw = data as Record<string, unknown> | null
   if (!raw || typeof raw !== 'object') return null
@@ -98,7 +84,6 @@ const estadoHttp = (error: unknown): number | null => {
   return typeof ctx?.status === 'number' ? ctx.status : null
 }
 
-// Dibuja la primera página de un PDF y devuelve una imagen (data URL)
 async function miniaturaDePdf(url: string): Promise<string> {
   const res = await fetch(url)
   if (!res.ok) throw new Error('No se pudo leer el PDF.')
@@ -149,15 +134,14 @@ export default function ClientResources({ perfil }: { perfil: Perfil }) {
   const [miniaturas, setMiniaturas] = useState<Record<string, EstadoMiniatura>>({})
   const [visor, setVisor] = useState<{ titulo: string; src: string } | null>(null)
 
-  const iniciadosRef = useRef<Set<string>>(new Set()) // miniaturas ya intentadas (evita repetir)
-  const cacheUrlRef = useRef<Map<string, { url: string; ts: number }>>(new Map())
-  const enVueloRef = useRef<Map<string, Promise<ResultadoUrl>>>(new Map())
+  const iniciadosRef = useRef<Set<string>>(new Set())
+  const cacheUrlRef = useRef>(new Map())
+  const enVueloRef = useRef>>(new Map())
   const colaPdfRef = useRef<Promise<void>>(Promise.resolve())
   const visorRef = useRef<HTMLDialogElement>(null)
 
   const activo = perfil?.status === 'active' && !perfil?.archived
 
-  // ---- Carga de recursos publicados ----
   useEffect(() => {
     let cancelado = false
     supabase
@@ -188,7 +172,6 @@ export default function ClientResources({ perfil }: { perfil: Perfil }) {
   const visiblesRef = useRef<Recurso[]>(visibles)
   visiblesRef.current = visibles
 
-  // ---- URL firmada (defensiva: reutiliza, evita duplicados, reintenta una vez si la sesión venció) ----
   const pedirUrl = useCallback((id: string, { fresca = false } = {}): Promise<ResultadoUrl> => {
     const guardada = cacheUrlRef.current.get(id)
     if (!fresca && guardada && Date.now() - guardada.ts < VIGENCIA_URL_MS) return Promise.resolve({ url: guardada.url })
@@ -207,7 +190,7 @@ export default function ClientResources({ perfil }: { perfil: Perfil }) {
         if (http === 401) {
           if (intento === 0) {
             const { error: e2 } = await supabase.auth.refreshSession()
-            if (!e2) continue // sesión renovada: se reintenta una vez
+            if (!e2) continue
           }
           return { error: MSG_SESION, sesion: true }
         }
@@ -223,7 +206,6 @@ export default function ClientResources({ perfil }: { perfil: Perfil }) {
     return tarea
   }, [])
 
-  // ---- Miniaturas ----
   const ponerMiniatura = useCallback((id: string, m: EstadoMiniatura) => {
     setMiniaturas((prev) => ({ ...prev, [id]: m }))
   }, [])
@@ -246,7 +228,6 @@ export default function ClientResources({ perfil }: { perfil: Perfil }) {
         ponerMiniatura(r.id, { estado: 'listo', src: res.url })
         return
       }
-      // PDF: se dibuja de a uno para no saturar el navegador
       const url = res.url
       colaPdfRef.current = colaPdfRef.current.then(async () => {
         try {
@@ -260,8 +241,6 @@ export default function ClientResources({ perfil }: { perfil: Perfil }) {
     [pedirUrl, ponerMiniatura],
   )
 
-  // Precarga automática: solo los primeros 6 visibles que tengan imagen o PDF.
-  // La clave (ids separados por "|") cambia solo cuando cambia la lista, así no hay bucles.
   const idsAuto = useMemo(() => {
     if (!activo || cargando || sesionVencida) return ''
     return visibles
@@ -288,11 +267,10 @@ export default function ClientResources({ perfil }: { perfil: Perfil }) {
     void cargarMiniatura(r)
   }
 
-  // ---- Acciones ----
   const descargar = async (id: string) => {
     setMensaje('')
     setOcupadoId(id)
-    const res = await pedirUrl(id, { fresca: true }) // el enlace dura 60 s: siempre uno nuevo
+    const res = await pedirUrl(id, { fresca: true })
     setOcupadoId(null)
     if (!res.url) {
       if (res.sesion) setSesionVencida(true)
@@ -392,7 +370,11 @@ export default function ClientResources({ perfil }: { perfil: Perfil }) {
           const f = fechaCorta(r.published_at)
 
           return (
-            <article key={r.id} className="tarjeta" style={{ display: 'grid', gap: 10, alignContent: 'start' }}>
+            <article
+              key={r.id}
+              className={r.file_path ? 'tarjeta tarjeta-accion' : 'tarjeta'}
+              style={{ display: 'grid', gap: 10, alignContent: 'start' }}
+            >
               {r.file_path && (
                 <div
                   style={{
@@ -488,7 +470,6 @@ export default function ClientResources({ perfil }: { perfil: Perfil }) {
         })}
       </div>
 
-      {/* Visor de imagen a tamaño completo */}
       <dialog
         ref={visorRef}
         onClose={() => setVisor(null)}
