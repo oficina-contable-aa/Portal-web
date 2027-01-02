@@ -416,7 +416,7 @@ export default function ClientPortal() {
                     </div>
                   </div>
 
-                  <div className="tarjeta" style={{ padding: '8px 16px' }}>
+                  <div className="tarjeta tarjeta-accion" style={{ padding: '8px 16px' }}>
                     <div className="tabla-wrap">
                       <table>
                         <thead>
@@ -458,7 +458,7 @@ export default function ClientPortal() {
                   </div>
                 </div>
 
-                <aside className="tarjeta" style={{ minWidth: 0 }}>
+                <aside className="tarjeta tarjeta-accion" style={{ minWidth: 0 }}>
                   <h3>Descargas recientes</h3>
                   {historial.length === 0 && <p className="mu" style={{ marginTop: 8 }}>Todavía no has descargado documentos.</p>}
                   {historial.map((h) => (
@@ -496,7 +496,7 @@ export default function ClientPortal() {
               </div>
 
               <div className="portal-grid">
-                <section className="tarjeta" style={{ minWidth: 0 }}>
+                <section className="tarjeta tarjeta-accion" style={{ minWidth: 0 }}>
                   <h3>Nuevo envío por lote</h3>
                   <p className="mu" style={{ marginTop: 4 }}>
                     Sube soportes o recaudos (máx. {maxMB} MB por archivo, hasta {MAX_ARCHIVOS_LOTE} por envío). Al enviar, se notificará por correo a la administración.
