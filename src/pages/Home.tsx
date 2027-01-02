@@ -8,19 +8,6 @@ import { CONFIG, waLink, whatsappPendiente } from '../config'
 
 const SOCIOS = [
   {
-    nombre: 'Lic. Aura Perdomo',
-    rol: 'Contabilidad, Nómina y Administración',
-    resumen:
-      'Asesoría contable integral, control administrativo y gestión del ciclo operativo de la empresa.',
-    gestiones: [
-      'Contabilidad general, conciliaciones bancarias y cierres mensuales/anuales',
-      'Estados financieros, análisis de costos, presupuestos y cuentas por cobrar/pagar',
-      'Nómina, prestaciones sociales, liquidaciones y aportes (IVSS, Banavih, INCES)',
-      'Administración de recaudos, inventarios y preparación de soportes',
-    ],
-    mensajeWa: 'Hola, quisiera consultar con la Lic. Aura Perdomo sobre asesoría contable y administración.',
-  },
-  {
     nombre: 'Lic. Alfredo Solórzano',
     rol: 'Ciencias Fiscales y Tributación',
     resumen:
@@ -32,6 +19,19 @@ const SOCIOS = [
       'Acompañamiento en fiscalizaciones, requerimientos, solvencias y trámites',
     ],
     mensajeWa: 'Hola, quisiera consultar con el Lic. Alfredo Solórzano sobre gestión fiscal y tributaria.',
+  },
+  {
+    nombre: 'Lic. Aura Perdomo',
+    rol: 'Contabilidad, Nómina y Administración',
+    resumen:
+      'Asesoría contable integral, control administrativo y gestión del ciclo operativo de la empresa.',
+    gestiones: [
+      'Contabilidad general, conciliaciones bancarias y cierres mensuales/anuales',
+      'Estados financieros, análisis de costos, presupuestos y cuentas por cobrar/pagar',
+      'Nómina, prestaciones sociales, liquidaciones y aportes (IVSS, Banavih, INCES)',
+      'Administración de recaudos, inventarios y preparación de soportes',
+    ],
+    mensajeWa: 'Hola, quisiera consultar con la Lic. Aura Perdomo sobre asesoría contable y administración.',
   },
 ] as const
 
@@ -47,7 +47,6 @@ export default function Home() {
           <Logo />
           <nav className="acciones" aria-label="Principal">
             <a className="enlace-nav" href="#especialidades">Especialidades</a>
-            <a className="enlace-nav" href="#servicios">Servicios</a>
             <a className="enlace-nav" href="#portal">Portal de clientes</a>
             <a className="enlace-nav" href="#nosotros">Nosotros</a>
             <a className="enlace-nav" href="#contacto">Contacto</a>
@@ -81,13 +80,12 @@ export default function Home() {
         </section>
 
         <section id="especialidades" className="seccion" style={{ paddingTop: 24 }}>
-          <div className="fila" style={{ justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 16 }}>
-            <div>
-              <h2>Especialidades y dirección</h2>
-              <p className="mu" style={{ marginTop: 6 }}>
-                Atención directa por área para que cada trámite contable y fiscal tenga respaldo especializado.
-              </p>
-            </div>
+          <div style={{ marginBottom: 20, maxWidth: 780 }}>
+            <h2>Servicios y especialidades</h2>
+            <p className="mu" style={{ marginTop: 8 }}>
+              Ofrecemos acompañamiento integral en contabilidad, tributación, nómina y administración para empresas
+              y contribuyentes. A continuación, el alcance específico de cada socio:
+            </p>
           </div>
 
           <div className="grid2" style={{ gap: 20 }}>
@@ -115,19 +113,6 @@ export default function Home() {
                     Consultar esta área
                   </a>
                 </div>
-              </article>
-            ))}
-          </div>
-        </section>
-
-        <section id="servicios" className="seccion">
-          <h2>Servicios complementarios</h2>
-          <div className="rejilla3">
-            {CONFIG.servicios.map((s) => (
-              <article className="tarjeta servicio" key={s.titulo}>
-                <div className="icono-servicio"><Icono nombre={s.icono} tam={44} /></div>
-                <h3>{s.titulo}</h3>
-                <p className="mu">{s.texto}</p>
               </article>
             ))}
           </div>
