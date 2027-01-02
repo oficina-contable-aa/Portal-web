@@ -69,8 +69,7 @@ export default function Home() {
         <section className="hero">
           <div>
             <p className="etiqueta">{CONFIG.ciudad}</p>
-            <h1>{CONFIG.heroTitulo}</h1>
-            <p className="hero-texto mu">{CONFIG.heroTexto}</p>
+            <h1>Alfredo Solórzano y Asociados</h1>
 
             <div className="mision-vision-grid">
               <div className="tarjeta" style={{ padding: '14px 16px' }}>
