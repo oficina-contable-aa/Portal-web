@@ -38,6 +38,9 @@ const SOCIOS = [
 // Sitio público. Todos los textos base se editan en src/config.ts
 export default function Home() {
   const escribir = waLink('Hola, quisiera información sobre sus servicios.')
+  const visionTexto =
+    (CONFIG as { visionTexto?: string }).visionTexto ??
+    'Consolidarnos como una firma de referencia en gestión fiscal y contable, con procesos claros y resguardo digital confiable.'
 
   return (
     <>
@@ -68,15 +71,35 @@ export default function Home() {
             <p className="etiqueta">{CONFIG.ciudad}</p>
             <h1>{CONFIG.heroTitulo}</h1>
             <p className="hero-texto mu">{CONFIG.heroTexto}</p>
-            <div className="fila">
+
+            <div className="mision-vision-grid">
+              <div className="tarjeta" style={{ padding: '14px 16px' }}>
+                <span className="mu" style={{ fontSize: '.78rem', textTransform: 'uppercase', letterSpacing: '.06em' }}>
+                  Misión
+                </span>
+                <p style={{ marginTop: 6, fontSize: '.95rem' }}>{CONFIG.heroTexto}</p>
+              </div>
+              <div className="tarjeta" style={{ padding: '14px 16px' }}>
+                <span className="mu" style={{ fontSize: '.78rem', textTransform: 'uppercase', letterSpacing: '.06em' }}>
+                  Visión
+                </span>
+                <p style={{ marginTop: 6, fontSize: '.95rem' }}>{visionTexto}</p>
+              </div>
+            </div>
+
+            <div className="fila" style={{ marginTop: 22 }}>
               <a className="btn" href={escribir} target="_blank" rel="noreferrer">Escribir por WhatsApp</a>
               <Link className="btn btn-sec" to="/ingresar">Acceder al portal</Link>
               <a className="btn btn-sec" href="#especialidades">Ver especialidades</a>
             </div>
           </div>
-          <div className="tarjeta sello">
-            <LogoGrande ancho={400} />
-          </div>
+
+          <aside className="sello-limpio" aria-label="Identidad de la oficina">
+            <LogoGrande ancho={210} />
+            <p className="mu" style={{ fontSize: '.86rem' }}>
+              Respaldo fiscal, contable y documental
+            </p>
+          </aside>
         </section>
 
         <section id="especialidades" className="seccion" style={{ paddingTop: 24 }}>
@@ -88,7 +111,7 @@ export default function Home() {
             </p>
           </div>
 
-          <div className="grid2" style={{ gap: 20 }}>
+          <div className="grid2" style={{ gap: 20, alignItems: 'start' }}>
             {SOCIOS.map((socio) => (
               <article key={socio.nombre} className="tarjeta servicio" style={{ display: 'grid', gap: 12, alignContent: 'start' }}>
                 <div>
