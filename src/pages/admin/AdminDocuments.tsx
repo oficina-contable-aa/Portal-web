@@ -84,7 +84,7 @@ export default function AdminDocuments() {
       <h1 style={{ fontSize: '2.6rem', marginBottom: 16 }}>Documentos</h1>
       {mensaje && <p className={mensaje.tipo === 'error' ? 'error' : 'exito'} role="status">{mensaje.texto}</p>}
 
-      <form className="tarjeta" onSubmit={subir} style={{ margin: '16px 0 32px' }}>
+      <form className="tarjeta tarjeta-accion" onSubmit={subir} style={{ margin: '16px 0 32px' }}>
         <h2 style={{ fontSize: '1.9rem' }}>Subir documentos quincenales</h2>
         <div className="grid2">
           <div className="campo">
@@ -135,7 +135,6 @@ export default function AdminDocuments() {
                     <td className="mu">{d.period_label ?? '—'}</td>
                     <td>
                       <div className="fila">
-                  
                         <button className="btn btn-sec btn-chico" onClick={() => eliminar(d)}>Eliminar</button>
                       </div>
                     </td>
