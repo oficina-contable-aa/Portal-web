@@ -293,7 +293,7 @@ export default function AdminResources() {
         </div>
       </div>
 
-      <form className="tarjeta" onSubmit={(e) => void guardar(e)}>
+      <form className="tarjeta tarjeta-accion" onSubmit={(e) => void guardar(e)}>
         <h2 style={{ fontSize: '1.9rem' }}>{f.id ? 'Editar recurso' : 'Nuevo recurso'}</h2>
         <div className="grid2">
           <div className="campo">
