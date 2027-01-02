@@ -66,7 +66,6 @@ export default function AdminResources() {
     const rows = (data as Recurso[]) ?? []
     setLista(rows)
 
-    // Precargar miniaturas firmadas para imágenes adjuntas
     const imagenes = rows.filter((r) => r.file_path && r.file_name && IMAGEN_EXT.test(r.file_name))
     if (imagenes.length > 0) {
       const entradas = await Promise.all(
@@ -344,7 +343,6 @@ export default function AdminResources() {
         </div>
       </form>
 
-      {/* Visor de imagen para la administradora */}
       <dialog
         ref={visorRef}
         onClose={() => setVisor(null)}
