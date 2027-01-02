@@ -23,8 +23,8 @@
   --su-bg: #F6DADA; --su-tx: #7A1F1F;
 
   /* Superficie diferenciada para tarjetas de acción (subida / descarga) */
-  --accion-sf: #EFF5F1;
-  --accion-bd: color-mix(in srgb, var(--verde-bosque) 36%, var(--ln));
+  --accion-sf: #E3EFE8;
+  --accion-bd: color-mix(in srgb, var(--verde-bosque) 48%, var(--ln));
   --accion-top: var(--verde-bosque);
 
   /* Variables específicas del sidebar en modo claro */
@@ -54,8 +54,8 @@
     --su-bg: #4D2326; --su-tx: #F4C4C4;
 
     /* Superficie diferenciada para tarjetas de acción (subida / descarga) */
-    --accion-sf: #1C322C;
-    --accion-bd: color-mix(in srgb, var(--go) 42%, var(--ln));
+    --accion-sf: #16372E;
+    --accion-bd: var(--go);
     --accion-top: var(--go);
 
     /* Variables específicas del sidebar en modo oscuro */
@@ -85,8 +85,8 @@
   --su-bg: #4D2326; --su-tx: #F4C4C4;
 
   /* Superficie diferenciada para tarjetas de acción (subida / descarga) */
-  --accion-sf: #1C322C;
-  --accion-bd: color-mix(in srgb, var(--go) 42%, var(--ln));
+  --accion-sf: #16372E;
+  --accion-bd: var(--go);
   --accion-top: var(--go);
 
   /* Variables específicas del sidebar en modo oscuro */
@@ -165,11 +165,13 @@ a { color: inherit; }
 .btn:disabled { opacity: .45; cursor: not-allowed; }
 .btn-chico { min-height: 34px; padding: 5px 12px; font-size: 13.5px; }
 .tarjeta { background-color: var(--sf); background-image: none; border: 1px solid color-mix(in srgb, var(--gris-piedra) 35%, var(--ln)); border-top: 3px solid color-mix(in srgb, var(--acento) 45%, var(--ln)); border-radius: 12px; padding: 16px 18px; color: var(--tx); }
-.tarjeta.tarjeta-accion {
-  background-color: var(--accion-sf);
-  background-image: none;
-  border-color: var(--accion-bd);
-  border-top: 3px solid var(--accion-top);
+.tarjeta.tarjeta-accion,
+.admin-page .tarjeta.tarjeta-accion,
+.portal-page .tarjeta.tarjeta-accion {
+  background-color: var(--accion-sf) !important;
+  background-image: none !important;
+  border-color: var(--accion-bd) !important;
+  border-top: 3px solid var(--accion-top) !important;
 }
 .tarjeta.tarjeta-lectura {
   background-color: var(--sf);
@@ -426,14 +428,6 @@ tr.fila-sel { background: color-mix(in srgb, var(--go) 12%, transparent); }
   background-image: none;
   border-color: color-mix(in srgb, var(--gris-piedra) 35%, var(--ln));
   color: var(--tx);
-}
-
-.admin-page .tarjeta.tarjeta-accion,
-.portal-page .tarjeta.tarjeta-accion {
-  background-color: var(--accion-sf);
-  background-image: none;
-  border-color: var(--accion-bd);
-  border-top: 3px solid var(--accion-top);
 }
 
 .admin-page .zona-subida,
