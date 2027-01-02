@@ -301,7 +301,7 @@ export default function AdminUploadsInbox() {
           )
 
           return (
-            <div key={cliente.clientId} className="tarjeta" style={{ padding: '14px 16px' }}>
+            <div key={cliente.clientId} className="tarjeta tarjeta-accion" style={{ padding: '14px 16px' }}>
               <button
                 type="button"
                 className="fila"
