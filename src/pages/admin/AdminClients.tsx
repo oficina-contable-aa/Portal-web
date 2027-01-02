@@ -132,7 +132,7 @@ export default function AdminClients({
       <>
         <h1 style={{ fontSize: '2.6rem', marginBottom: 12 }}>Nuevo cliente</h1>
         {mensaje && <p className={mensaje.tipo === 'error' ? 'error' : 'exito'} role="status">{mensaje.texto}</p>}
-        <form className="tarjeta" onSubmit={(e) => void crear(e)}>
+        <form className="tarjeta tarjeta-accion" onSubmit={(e) => void crear(e)}>
           <h2 style={{ fontSize: '1.8rem' }}>Datos de registro</h2>
           <p className="mu" style={{ marginTop: 4 }}>El cliente recibe un correo para crear su propia contraseña.</p>
           <div className="grid2">
@@ -235,3 +235,6 @@ export default function AdminClients({
     </>
   )
 }
+```[cite: 14]
+
+Cuando te confirmen el tipo de correo/cuenta de la oficina (Google Workspace vs. Gmail personal), retomamos la sincronización con Drive.
